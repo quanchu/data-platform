@@ -18,11 +18,14 @@ DEFAULT_MODEL = "openai:gpt-6-luna"
 
 
 class Heading(BaseModel):
+    """One nonempty, single-line generated section heading."""
+
     heading: str
 
     @field_validator("heading")
     @classmethod
     def validate_heading(cls, value: str) -> str:
+        """Reject empty or multiline headings and trim surrounding whitespace."""
         if (
             any(c in value for c in "\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029")
             or not value.strip()
@@ -35,6 +38,7 @@ class HeadingGenerationError(RuntimeError):
     """A heading request failed; section_index is zero-based."""
 
     def __init__(self, section_index: int):
+        """Record the target section index for a heading-generation failure."""
         self.section_index = section_index
         super().__init__(f"Heading generation failed for section {section_index}")
 
@@ -93,6 +97,7 @@ async def generate_headings(
     results = list(sections)
 
     async def process(item):
+        """Generate one section heading with article context and report stage observations."""
         index, section = item
         spans = [(section.start, section.end)]
         emit(

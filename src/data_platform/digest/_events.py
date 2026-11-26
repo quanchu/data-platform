@@ -12,6 +12,7 @@ _observer: ContextVar[Callable[[dict], None] | None] = ContextVar(
 
 @contextmanager
 def observe(callback: Callable[[dict], None]) -> Iterator[None]:
+    """Install a context-local event callback and restore the previous observer on exit."""
     token = _observer.set(callback)
     try:
         yield
@@ -20,6 +21,7 @@ def observe(callback: Callable[[dict], None]) -> Iterator[None]:
 
 
 def emit(stage: str, *, status: str = "completed", spans=(), **data: Any) -> None:
+    """Send a stage observation to the active callback, or do nothing when unobserved."""
     callback = _observer.get()
     if callback is not None:
         callback(

@@ -25,6 +25,7 @@ _MAX_PROSE_PARAGRAPHS = 4
 
 
 def _cosine(left: Counter, right: Counter) -> float:
+    """Compute cosine similarity between token counters, returning zero for empty norms."""
     denominator = math.sqrt(
         sum(v * v for v in left.values()) * sum(v * v for v in right.values())
     )
@@ -157,6 +158,7 @@ def _segment_body(text: str, boundary_function) -> list[Section]:
 def _segment(
     text: str, boundary_function, structure: DocumentStructure | None = None
 ) -> list[Section]:
+    """Segment prose around protected structure and emit source-aligned section observations."""
     sections = []
     for start, end, block in document_parts(text, structure):
         if block is not None:
@@ -173,6 +175,7 @@ def _segment(
             continue
 
         def boundaries(_, paragraphs, start=start):
+            """Translate body-relative paragraphs into original-source coordinates for boundary selection."""
             return boundary_function(
                 text, [(a + start, b + start) for a, b in paragraphs]
             )
@@ -192,12 +195,14 @@ def _segment(
 
 
 def _lexical_tokens(text: str) -> list[str]:
+    """Extract NFC-normalized, case-folded word tokens for lexical segmentation."""
     return [
         unicodedata.normalize("NFC", m.group()).casefold() for m in _WORD.finditer(text)
     ]
 
 
 def _fit_tfidf(text: str, structure: DocumentStructure | None = None):
+    """Fit optional TF-IDF features on unprotected prose token blocks, or return None if empty."""
     try:
         from sklearn.feature_extraction.text import TfidfVectorizer
     except ImportError as exc:

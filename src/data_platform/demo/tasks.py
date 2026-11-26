@@ -10,12 +10,16 @@ from .runs import blocking_call
 
 
 class Tasks:
+    """Dispatch validated demo requests to the digest and claim-store APIs."""
+
     def __init__(self, store_root: Path):
+        """Keep the store root and initialize the run-manager and entity-model cache."""
         self.store_root = store_root
         self.manager = None
         self.entity_models = {}
 
     async def __call__(self, request: RunRequest) -> dict:
+        """Execute the handler for the requested demo task and return JSON-ready data."""
         handlers = {
             "segmentation": self.segment,
             "claimify": self.claimify,
@@ -26,6 +30,7 @@ class Tasks:
         return await handlers[request.task](request)
 
     async def segment(self, request):
+        """Segment Markdown with the selected backend and optional source or generated headings."""
         from ..digest.segmenter import texttiling
         from ..digest.segmenter.llm_e2e import llm_segment
 
@@ -66,6 +71,7 @@ class Tasks:
         }
 
     async def claimify(self, request):
+        """Extract standalone claims using the requested decision and generation models."""
         from ..digest.claimify import extract_claims
 
         result = await extract_claims(
@@ -78,6 +84,7 @@ class Tasks:
         return result.model_dump(mode="json")
 
     async def openie(self, request):
+        """Resolve references and extract proposition tuples using the generation model."""
         from ..digest.openie import extract_claims
 
         result = await extract_claims(
@@ -89,6 +96,7 @@ class Tasks:
         return result.model_dump(mode="json")
 
     def _tag_entities(self, request):
+        """Load or reuse a CPU GLiNER model and tag the requested entity labels."""
         from gliner import GLiNER
 
         from ..digest.gliner import extract_entities
@@ -111,9 +119,11 @@ class Tasks:
         )
 
     async def entities(self, request):
+        """Run blocking entity inference in a worker and return extracted entities."""
         return {"entities": await blocking_call(self._tag_entities, request)}
 
     async def claim_store(self, request):
+        """Retrieve verified matches or save and optionally compare a parent extraction."""
         from ..digest.claim_store import ClaimStore
         from ..digest.claimify.models import ExtractionResult
 

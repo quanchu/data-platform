@@ -6,6 +6,7 @@ from typing import cast
 
 
 def positive_int(value: int, name: str) -> None:
+    """Reject booleans, non-integers, and nonpositive values with a named ValueError."""
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"{name} must be a positive integer")
 
@@ -23,6 +24,7 @@ async def ordered_map[T, R](
     pending = iter(enumerate(values))
 
     async def worker():
+        """Consume pending indexed inputs and store results in their original positions."""
         for index, value in pending:
             results[index] = await function(value)
 

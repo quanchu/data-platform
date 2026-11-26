@@ -24,11 +24,13 @@ async def compare_claims(
     model: str | Model,
     max_concurrency: int,
 ) -> list[PairComparison]:
+    """Retrieve verified candidates and classify pairs with bounded async concurrency."""
     agent = Agent(model, output_type=ComparisonDecision, instructions=COMPARISON_PROMPT)
     comparisons = []
     for record, vector in zip(records, vectors, strict=True):
 
         async def compare(match, record=record):
+            """Classify one retrieved pair, retaining the source records and similarity score."""
             spans = [(record.start, record.end)]
             emit(
                 "comparison",

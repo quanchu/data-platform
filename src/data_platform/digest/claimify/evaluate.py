@@ -12,6 +12,7 @@ from .extractor import extract_claims
 
 
 async def evaluate(cases: list[dict]) -> dict:
+    """Run fixture cases through Claimify and collect timing, statuses, and human-review fields."""
     records = []
     statuses = Counter()
     started = time.monotonic()
@@ -47,6 +48,7 @@ async def evaluate(cases: list[dict]) -> dict:
 
 
 def main():
+    """Run explicitly enabled live evaluation and write a new JSON report without overwriting."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", type=Path)
     parser.add_argument("--output", required=True, type=Path)

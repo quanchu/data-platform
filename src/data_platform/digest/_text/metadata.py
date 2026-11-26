@@ -11,6 +11,7 @@ _DATE = re.compile(r"^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:\s+.*)?$")
 
 
 def is_metadata_line(line: str) -> bool:
+    """Recognize standalone publication dates, bylines, and metadata labels."""
     line = line.strip()
     if _DATE.fullmatch(line):
         return True

@@ -63,6 +63,7 @@ def split_blocks(markdown_doc: str) -> list[str]:
 
 
 def _validate(blocks: Sequence[str], headings: Sequence[str]) -> None:
+    """Require one empty or valid H2 heading per block without reserved markers or newlines."""
     if len(headings) != len(blocks):
         raise ValueError(
             f"Expected exactly {len(blocks)} entries; received {len(headings)}."
@@ -107,6 +108,7 @@ async def generate_block_headings(
 
     @agent.output_validator
     def validate_output(headings: list[str]) -> list[str]:
+        """Request a corrective retry when generated headings violate block formatting rules."""
         try:
             _validate(blocks, headings)
         except ValueError as exc:

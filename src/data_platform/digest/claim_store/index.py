@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,12 +17,15 @@ from .storage import _hash
 
 @dataclass(frozen=True)
 class VerifiedSnapshot:
+    """Verified records and normalized embeddings with index synchronization counts."""
+
     records: list[ClaimRecord]
     matrix: np.ndarray
     sync: SyncResult
 
 
 def _vector(value) -> np.ndarray:
+    """Convert an embedding to a finite, nonzero unit vector or reject it."""
     vector = np.asarray(value, dtype=float)
     if vector.ndim != 1 or not vector.size or not np.isfinite(vector).all():
         raise ValueError("Embedding must be a nonempty finite vector")
@@ -32,17 +36,29 @@ def _vector(value) -> np.ndarray:
 
 
 async def embed_texts(
-    texts: list[str], embedding_model: str | EmbeddingModel, *, query: bool = False
+    texts: list[str],
+    embedding_model: str | EmbeddingModel,
+    *,
+    query: bool = False,
+    on_result=None,
 ) -> list[np.ndarray]:
+    """Embed texts in bounded batches and return normalized vectors in input order.
+
+    The query flag selects query embedding mode. The optional callback receives
+    each provider result and its latency; malformed vectors raise ValueError.
+    """
     if not texts:
         return []
     embedder = Embedder(embedding_model)
     vectors = []
     for start in range(0, len(texts), 64):
         batch = texts[start : start + 64]
+        started = time.perf_counter()
         response = await embedder.embed(
             batch, input_type="query" if query else "document"
         )
+        if on_result is not None:
+            on_result(response, time.perf_counter() - started)
         if len(response.embeddings) != len(batch):
             raise ValueError("Embedding count does not match input count")
         vectors.extend(_vector(v) for v in response.embeddings)
@@ -73,6 +89,7 @@ async def sync_snapshot(
     embedding_model: str | EmbeddingModel,
     model_id: str,
 ) -> VerifiedSnapshot:
+    """Reconcile verified claim files with the cached SQLite embedding index."""
     connection = sqlite3.connect(root / "index.sqlite")
     try:
         connection.execute(
@@ -132,6 +149,7 @@ async def sync_snapshot(
 
 
 def rank(vector, records, matrix, top_k) -> list[RetrievalMatch]:
+    """Rank verified claims by vector similarity and return at most top_k matches."""
     if matrix.shape[1] != len(vector):
         raise ValueError("Query and verified embeddings have different dimensions")
     scores = np.clip(matrix @ vector, -1, 1)

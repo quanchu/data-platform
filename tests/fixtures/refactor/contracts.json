@@ -813,6 +813,7 @@
       "$defs": {
         "Claim": {
           "additionalProperties": false,
+          "description": "Standalone claim text linked to its original sentence offsets and indices.",
           "properties": {
             "start": {
               "title": "Start",
@@ -847,6 +848,7 @@
         },
         "Document": {
           "additionalProperties": false,
+          "description": "Parsed Markdown title and source-aligned sections with their original body text.",
           "properties": {
             "title": {
               "title": "Title",
@@ -868,6 +870,7 @@
         },
         "Section": {
           "additionalProperties": false,
+          "description": "Source section with its subtitle, target sentences, and excluded content spans.",
           "properties": {
             "start": {
               "title": "Start",
@@ -916,6 +919,7 @@
         },
         "Sentence": {
           "additionalProperties": false,
+          "description": "Source sentence text with its index and original character offsets.",
           "properties": {
             "start": {
               "title": "Start",
@@ -950,6 +954,7 @@
         },
         "SentenceResult": {
           "additionalProperties": false,
+          "description": "Source sentence and its selected text, clarification, claims, and processing status.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1033,6 +1038,7 @@
         },
         "Span": {
           "additionalProperties": false,
+          "description": "Half-open character offsets into original source text.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1052,6 +1058,7 @@
         },
         "StageRecord": {
           "additionalProperties": false,
+          "description": "Typed stage output with provider identity, confidence, and usage metadata.",
           "properties": {
             "stage": {
               "title": "Stage",
@@ -1093,6 +1100,7 @@
         }
       },
       "additionalProperties": false,
+      "description": "Parsed document, ordered sentence results, flattened claims, and requested models.",
       "properties": {
         "document": {
           "$ref": "#/$defs/Document"
@@ -1129,6 +1137,7 @@
       "$defs": {
         "BackendMetadata": {
           "additionalProperties": false,
+          "description": "Backend identity, optional model name, and available provider usage.",
           "properties": {
             "backend": {
               "minLength": 1,
@@ -1161,6 +1170,7 @@
         },
         "Claim": {
           "additionalProperties": false,
+          "description": "Extracted proposition linked to the original sentence and section offsets.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1228,6 +1238,7 @@
         },
         "Document": {
           "additionalProperties": false,
+          "description": "Parsed Markdown title and source-aligned sections with their original body text.",
           "properties": {
             "title": {
               "title": "Title",
@@ -1249,6 +1260,7 @@
         },
         "Evidence": {
           "additionalProperties": false,
+          "description": "Reference to a sentence, document title, or section subtitle supporting a replacement.",
           "properties": {
             "source": {
               "enum": [
@@ -1280,6 +1292,7 @@
         },
         "Qualifier": {
           "additionalProperties": false,
+          "description": "Condition, scope, attribution, or other qualification attached to a proposition.",
           "properties": {
             "kind": {
               "enum": [
@@ -1309,6 +1322,7 @@
         },
         "Replacement": {
           "additionalProperties": false,
+          "description": "Original mention, resolved replacement, and references supporting that rewrite.",
           "properties": {
             "original": {
               "minLength": 1,
@@ -1339,6 +1353,7 @@
         },
         "ResolvedSentence": {
           "additionalProperties": false,
+          "description": "Sentence text after reference resolution, with status and supported replacements.",
           "properties": {
             "sentence_index": {
               "title": "Sentence Index",
@@ -1376,6 +1391,7 @@
         },
         "Section": {
           "additionalProperties": false,
+          "description": "Source section with its subtitle, target sentences, and excluded content spans.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1424,6 +1440,7 @@
         },
         "Sentence": {
           "additionalProperties": false,
+          "description": "Source sentence text with its index and original character offsets.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1458,6 +1475,7 @@
         },
         "SentenceResult": {
           "additionalProperties": false,
+          "description": "Original sentence, resolution result, extraction status, and generated claims.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1520,6 +1538,7 @@
         },
         "Span": {
           "additionalProperties": false,
+          "description": "Half-open character offsets into original source text.",
           "properties": {
             "start": {
               "title": "Start",
@@ -1539,6 +1558,7 @@
         },
         "StageRecord": {
           "additionalProperties": false,
+          "description": "Resolution or extraction output with its backend metadata.",
           "properties": {
             "stage": {
               "enum": [
@@ -1567,6 +1587,7 @@
         }
       },
       "additionalProperties": false,
+      "description": "Document-level OpenIE results with ordered sentences and resolution traces.",
       "properties": {
         "document": {
           "$ref": "#/$defs/Document"

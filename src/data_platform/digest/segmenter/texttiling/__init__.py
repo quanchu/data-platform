@@ -31,6 +31,7 @@ __all__ = [
 
 
 def __getattr__(name: str):
+    """Load optional heading, semantic-segmentation, or pipeline exports only when requested."""
     if name in {"detect_document_structure", "HeadingDetectionError"}:
         from . import heading_detection
 

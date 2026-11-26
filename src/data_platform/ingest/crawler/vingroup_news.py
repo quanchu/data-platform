@@ -57,6 +57,7 @@ def _saved_urls(path: Path, *, require_content: bool = False) -> set[str]:
 
 
 def discover(args, transport) -> int:
+    """Traverse listing pages and append previously unseen article links to JSONL."""
     known = _saved_urls(args.output)
     pending = deque([START_URL])
     visited = set()
@@ -90,6 +91,7 @@ def discover(args, transport) -> int:
 
 
 def fetch(args, transport) -> int:
+    """Fetch unsaved articles, append successes and failures, and return a CLI exit status."""
     known = _saved_urls(args.output, require_content=True)
     attempted = failed = saved = 0
     seen = set()
@@ -127,6 +129,7 @@ def fetch(args, transport) -> int:
 
 
 def positive_int(value):
+    """Parse a positive integer CLI argument or raise ArgumentTypeError."""
     parsed = int(value)
     if parsed <= 0:
         raise argparse.ArgumentTypeError("must be greater than zero")
@@ -134,6 +137,7 @@ def positive_int(value):
 
 
 def main(argv=None) -> int:
+    """Parse crawler options and run resumable discovery or fetching with error reporting."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("discover", "fetch"):

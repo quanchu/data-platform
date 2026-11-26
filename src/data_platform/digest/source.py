@@ -13,21 +13,29 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Record(BaseModel):
+    """Shared source-record base model that rejects unexpected input fields."""
+
     model_config = ConfigDict(extra="forbid")
 
 
 class Span(Record):
+    """Half-open character offsets into original source text."""
+
     start: int
     end: int
 
 
 class Sentence(Span):
+    """Source sentence text with its index and original character offsets."""
+
     index: int
     section_index: int
     text: str
 
 
 class Section(Span):
+    """Source section with its subtitle, target sentences, and excluded content spans."""
+
     index: int
     subtitle: str
     text: str
@@ -36,11 +44,14 @@ class Section(Span):
 
 
 class Document(Record):
+    """Parsed Markdown title and source-aligned sections with their original body text."""
+
     title: str
     sections: list[Section] = Field(default_factory=list)
 
 
 def _excluded_spans(tokens, offsets: list[int], start: int, end: int) -> list[Span]:
+    """Find code, HTML, and table ranges that cannot be sentence extraction targets."""
     excluded = []
     for token in tokens:
         if token.map is None or token.type not in {
@@ -73,6 +84,11 @@ def _paragraph_ranges(tokens, offsets: list[int], section: Section):
 
 
 def parse_document(source: str) -> Document:
+    """Parse one H1 title and H2 sections into source-aligned extraction sentences.
+
+    Blank input returns an empty document. Malformed heading structure raises
+    ValueError. Code, HTML, and tables remain context but are excluded as targets.
+    """
     if not source.strip():
         return Document(title="")
     offsets = line_offsets(source)

@@ -18,6 +18,8 @@ _WHOLE_QUOTE = re.compile(
 
 @dataclass(frozen=True)
 class StructureBlock:
+    """Protected source interval representing a title, metadata, heading, or list."""
+
     start: int
     end: int
     kind: Literal["title", "metadata", "heading", "list"]
@@ -27,6 +29,8 @@ class StructureBlock:
 
 @dataclass(frozen=True)
 class HeadingCandidate:
+    """Possible plain-text heading with neighboring paragraphs and optional classification."""
+
     start: int
     end: int
     text: str
@@ -37,6 +41,8 @@ class HeadingCandidate:
 
 @dataclass(frozen=True)
 class DocumentStructure:
+    """Original source with protected blocks and heading-classification diagnostics."""
+
     source: str = field(repr=False)
     blocks: tuple[StructureBlock, ...] = ()
     candidates: tuple[HeadingCandidate, ...] = ()
@@ -203,6 +209,7 @@ def document_parts(text: str, structure: DocumentStructure | None = None):
     cursor = 0
 
     def append_body(start, end):
+        """Append a nonempty body interval while attaching leading blank lines to the previous part."""
         if parts:
             leading = re.match(r"(?:[ \t]*\r?\n)+", text[start:end])
             if leading:

@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 
 
 def main():
+    """Load local environment settings and launch the demo on its configured loopback port."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--store", type=Path, default=Path(".data/claims-demo"))

@@ -17,6 +17,8 @@ blocking_call = run_blocking
 
 @dataclass
 class Run:
+    """Mutable execution state, event history, and result for one demo request."""
+
     request: RunRequest
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     status: str = "running"
@@ -28,9 +30,11 @@ class Run:
 
     @property
     def document_id(self) -> str:
+        """Return a stable SHA-256 identifier for the request source text."""
         return hashlib.sha256(self.request.source.encode()).hexdigest()
 
     def append(self, event: dict) -> None:
+        """Copy an event into history, attach run metadata, and notify stream consumers."""
         self.events.append(
             {
                 **copy.deepcopy(event),
@@ -43,6 +47,7 @@ class Run:
         self.changed.set()
 
     def view(self) -> dict:
+        """Return the public run status, source, result, and error payload."""
         return {
             "id": self.id,
             "status": self.status,
@@ -56,11 +61,15 @@ class Run:
 
 
 class RunManager:
+    """Manage bounded run history and allow only one active demo task at a time."""
+
     def __init__(self, execute: Callable[[RunRequest], Awaitable[dict]]):
+        """Bind the async task executor and initialize in-memory run history."""
         self.execute = execute
         self.runs: dict[str, Run] = {}
 
     def start(self, request: RunRequest) -> Run:
+        """Start a background run, rejecting overlapping work and pruning old history."""
         if any(run.status in {"running", "cancelling"} for run in self.runs.values()):
             raise RuntimeError(
                 "Another task is running. Cancel it or wait for completion."
@@ -76,10 +85,12 @@ class RunManager:
         return run
 
     async def _execute(self, run: Run) -> None:
+        """Observe execution events and finalize status after completion, failure, or cancellation."""
         loop = asyncio.get_running_loop()
         owner = threading.get_ident()
 
         def receive(event):
+            """Forward observations to the owning event loop, including events from worker threads."""
             if threading.get_ident() == owner:
                 run.append(event)
             else:
@@ -111,6 +122,7 @@ class RunManager:
             )
 
     async def cancel(self, run: Run) -> None:
+        """Request cancellation and await worker cleanup before marking the run cancelled."""
         if run.worker and not run.worker.done() and run.status != "cancelling":
             run.status = "cancelling"
             run.append(
@@ -134,4 +146,5 @@ class RunManager:
                 )
 
     async def close(self) -> None:
+        """Cancel and await all retained runs during application shutdown."""
         await asyncio.gather(*(self.cancel(run) for run in list(self.runs.values())))

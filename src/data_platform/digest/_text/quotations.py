@@ -27,6 +27,8 @@ _PREFIX_REPORT = re.compile(
 
 @dataclass(frozen=True)
 class QuotationSpan:
+    """Half-open source interval containing a protected standalone quotation."""
+
     start: int
     end: int
 
@@ -51,6 +53,7 @@ def paragraph_spans(text: str) -> list[tuple[int, int]]:
 
 
 def _markdown_spans(text):
+    """Locate Markdown blockquotes and ranges excluded from quote-mark scanning."""
     offsets = line_offsets(text)
     blocks, excluded = [], []
     for token in parse_tokens(text):
@@ -69,6 +72,7 @@ def _markdown_spans(text):
 
 
 def _is_escaped(text: str, position: int) -> bool:
+    """Return whether an odd run of backslashes escapes the character at position."""
     preceding = position - 1
     while preceding >= 0 and text[preceding] == "\\":
         preceding -= 1
@@ -76,6 +80,7 @@ def _is_escaped(text: str, position: int) -> bool:
 
 
 def _is_word_apostrophe(text: str, position: int) -> bool:
+    """Distinguish an apostrophe inside a word from a quotation delimiter."""
     return (
         text[position] in {"'", "’"}
         and position > 0
@@ -86,6 +91,7 @@ def _is_word_apostrophe(text: str, position: int) -> bool:
 
 
 def _marked_spans(text, excluded):
+    """Find outermost paired quote spans outside excluded source ranges."""
     stack = []
     result = []
     for i, char in enumerate(text):
@@ -113,6 +119,7 @@ def _marked_spans(text, excluded):
 
 
 def _prefix_start(text, left, opening):
+    """Find the start of a reporting phrase immediately preceding an opening quote."""
     spans = sentence_spans(text, left, opening)
     if not spans:
         return None
@@ -146,6 +153,7 @@ def _attribution_only(text):
 
 
 def _suffix_end(text, closing, right):
+    """Find the end of an attribution-only suffix following a closing quote."""
     spans = sentence_spans(text, closing, right)
     if not spans:
         return None

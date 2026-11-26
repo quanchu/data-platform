@@ -8,6 +8,7 @@ from .models import Section
 
 
 def _structural_heading(section: Section) -> str:
+    """Render a source heading at its structural level while preserving its text."""
     text = section.text
     level = section.heading_level or (1 if section.kind == "title" else 2)
     if section.heading_is_markdown:

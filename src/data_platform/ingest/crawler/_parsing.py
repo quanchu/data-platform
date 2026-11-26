@@ -17,10 +17,12 @@ USER_AGENT = "Mozilla/5.0 (compatible; VingroupNewsCrawler/0.1)"
 
 
 def clean_text(value: str) -> str:
+    """Collapse runs of whitespace into single spaces."""
     return " ".join(value.split())
 
 
 def absolute_url(value: str | None, base: str) -> str | None:
+    """Resolve an HTTP(S) URL against a base and remove its fragment, or return None."""
     if not value or value.strip().startswith(("#", "javascript:", "mailto:", "tel:")):
         return None
     parts = urlsplit(urljoin(base, value.strip()))
@@ -30,6 +32,7 @@ def absolute_url(value: str | None, base: str) -> str | None:
 
 
 def same_site(url: str) -> bool:
+    """Return whether a URL belongs to the supported Vingroup hostnames."""
     return (urlsplit(url).hostname or "").lower() in {
         "vingroup.net",
         "www.vingroup.net",
@@ -37,6 +40,7 @@ def same_site(url: str) -> bool:
 
 
 def card_url(card, base: str) -> str | None:
+    """Find a same-site article link in a news card, excluding listing and root URLs."""
     for node in [card, *card.select("a, [data-href], [data-url], [onclick]")]:
         values = [node.get(key) for key in ("href", "data-href", "data-url")]
         # Some versions of the site navigate via an onclick on the news card.
@@ -55,6 +59,7 @@ def card_url(card, base: str) -> str | None:
 
 
 def parse_listing(html: str, source_url: str) -> tuple[list[dict], list[str]]:
+    """Parse article metadata and pagination links, raising CrawlError on unusable markup."""
     soup = BeautifulSoup(html, "html.parser")
     cards = soup.select(".itemNews")
     if not cards:
@@ -118,6 +123,7 @@ def parse_listing(html: str, source_url: str) -> tuple[list[dict], list[str]]:
 
 
 def parse_article(html: str, url: str) -> dict:
+    """Extract article HTML and normalized text with a UTC fetch timestamp."""
     soup = BeautifulSoup(html, "html.parser")
     wrapper = soup.select_one(".newsWrap.stagger-up")
     if wrapper is None:

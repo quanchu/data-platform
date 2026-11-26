@@ -1,0 +1,5 @@
+{
+  "src/data_platform/digest/segmenter/llm_e2e/prompts.py:INSTRUCTIONS": "1d93d2fde989fc79a4a6e4355b3c7aa62a040d8617b33d94a73aaf7e0a8b57c8",
+  "src/data_platform/digest/segmenter/texttiling/prompts.py:DECISION_INSTRUCTIONS": "3d641d3a4e6c121d8dfc3025e8fb8d74653b699de5826b8ebd9f80920c6aa4c7",
+  "src/data_platform/digest/segmenter/texttiling/prompts.py:HEADING_INSTRUCTIONS": "37101427252a2730967bbf91c81da885ed97e96c3dd91b3c6ef5c1430b60a086"
+}

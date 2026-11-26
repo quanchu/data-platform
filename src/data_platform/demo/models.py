@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class RunRequest(BaseModel):
+    """Validated task inputs and provider settings accepted by the demo API."""
+
     model_config = ConfigDict(extra="forbid")
     task: Literal["segmentation", "claimify", "openie", "entities", "claim_store"]
     source: str = Field(default="", max_length=200_000)
@@ -32,5 +34,7 @@ class RunRequest(BaseModel):
 
 
 class SaveRequest(BaseModel):
+    """Optional destination directory for explicitly saving a completed demo run."""
+
     model_config = ConfigDict(extra="forbid")
     directory: str | None = Field(default=None, max_length=4096)

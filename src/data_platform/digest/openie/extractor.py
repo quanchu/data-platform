@@ -25,7 +25,10 @@ from .models import (
 
 
 class OpenIEError(RuntimeError):
+    """Operational OpenIE failure annotated with its source indices and stage."""
+
     def __init__(self, section_index: int, sentence_index: int | None, stage: str):
+        """Record the source location and stage associated with a backend failure."""
         self.section_index = section_index
         self.sentence_index = sentence_index
         self.stage = stage
@@ -43,6 +46,12 @@ async def extract_claims(
     extraction_model: str | Model = DEFAULT_MODEL,
     max_concurrency: int = 20,
 ) -> ExtractionResult:
+    """Resolve section references and extract sentence propositions with bounded concurrency.
+
+    Caller-supplied backends can replace hosted resolution or extraction. Claims
+    retain original source offsets; unresolved sentences remain visible in the
+    result. Backend failures propagate as OpenIEError after worker cleanup.
+    """
     positive_int(max_concurrency, "max_concurrency")
     document = parse_document(markdown_doc)
     result = ExtractionResult(document=document)
@@ -57,6 +66,7 @@ async def extract_claims(
     sections = iter(s for s in document.sections if s.sentences)
 
     async def resolve_section(section):
+        """Resolve references for one section and retain its observed stage output."""
         spans = [(section.start, section.end)]
         emit("resolution", status="running", spans=spans, prompt=RESOLVE)
         try:
@@ -88,6 +98,7 @@ async def extract_claims(
     pending = iter(s for section in document.sections for s in section.sentences)
 
     async def extract_sentence(sentence):
+        """Extract propositions from a resolved sentence or preserve its unresolved status."""
         resolved = resolved_by_id[sentence.index]
         output = SentenceResult(
             **sentence.model_dump(),

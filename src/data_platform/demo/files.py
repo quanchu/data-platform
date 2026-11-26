@@ -11,11 +11,15 @@ from .runs import Run
 
 
 class DemoFiles:
+    """Read demo Markdown inputs and explicitly save completed run artifacts."""
+
     def __init__(self, root: Path):
+        """Resolve the input root and its default demo-results directory."""
         self.root = root.resolve()
         self.results = self.root / "demo-results"
 
     def document(self, name: str) -> Path:
+        """Resolve an existing Markdown input within the root, excluding saved results."""
         path = (self.root / name).resolve()
         if (
             not path.is_relative_to(self.root)
@@ -27,6 +31,7 @@ class DemoFiles:
         return path
 
     def documents(self) -> list[dict]:
+        """List valid Markdown inputs in stable relative-path order."""
         documents = []
         for path in sorted(self.root.rglob("*.md")):
             name = path.relative_to(self.root).as_posix()
@@ -38,6 +43,7 @@ class DemoFiles:
         return documents
 
     def read(self, name: str) -> dict:
+        """Read a validated input and reject files exceeding the demo size limit."""
         path = self.document(name)
         if path.stat().st_size > 800_000:
             raise ValueError("Document exceeds the 200,000-character input limit.")
@@ -74,6 +80,11 @@ class DemoFiles:
             return None
 
     def save(self, run: Run, directory: str | None = None) -> list[str]:
+        """Write a completed run to its result directory and return artifact paths.
+
+        New run directories are staged before renaming; symlink destinations and
+        incomplete runs are rejected. Existing run directories are left intact.
+        """
         if run.status != "completed" or run.result is None:
             raise ValueError("Only a completed run can be saved.")
         result_root = (

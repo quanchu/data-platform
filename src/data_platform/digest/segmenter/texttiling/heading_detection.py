@@ -23,11 +23,16 @@ _LOG = logging.getLogger(__name__)
 
 
 class HeadingDecision(BaseModel):
+    """Strict boolean classification of a plain-text source heading candidate."""
+
     is_heading: StrictBool
 
 
 class HeadingDetectionError(RuntimeError):
+    """Operational model failure tied to a heading-candidate index."""
+
     def __init__(self, candidate_index: int):
+        """Record the heading-candidate index associated with a provider failure."""
         self.candidate_index = candidate_index
         super().__init__(f"Heading detection failed for candidate {candidate_index}")
 
@@ -70,6 +75,7 @@ async def detect_document_structure(
     )
 
     async def process(item):
+        """Classify one candidate with adjacent paragraphs and emit its stage observations."""
         index, candidate = item
         spans = [(candidate.start, candidate.end)]
         emit(

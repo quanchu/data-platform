@@ -6,6 +6,7 @@ from markdown_it import MarkdownIt
 
 
 def render_preview(source: str) -> str:
+    """Render a self-contained Markdown preview with raw HTML and remote images disabled."""
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
     # Preview must not fetch remote image URLs when an article is opened.
     parser.renderer.rules["image"] = lambda tokens, idx, options, env: escape(

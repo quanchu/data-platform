@@ -1,7 +1,5 @@
 """Offline contracts for section-scoped extraction and provider routing."""
 
-from support import models
-
 import asyncio
 import json
 import unittest
@@ -9,6 +7,7 @@ from unittest.mock import patch
 
 from pydantic_ai.messages import ModelResponse, ToolCallPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
+from support import models
 
 from data_platform.digest.claimify import ClaimifyError, extract_claims, parse_document
 
@@ -237,6 +236,89 @@ class ExtractionTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(peak, 1)
         self.assertEqual([s.index for s in result.sentences], [0, 1])
+
+    async def test_claim_and_coverage_checks_overlap(self):
+        from data_platform.digest.claimify import extractor
+
+        decision, generation, _ = models({"claims": ["Claim one.", "Claim two."]})
+        original = extractor._call_unbounded
+        started = []
+        all_started = asyncio.Event()
+
+        async def gated(context, stage, schema, payload, **kwargs):
+            if stage in {"claim_check", "coverage"}:
+                started.append((stage, payload.get("claim_index")))
+                if len(started) == 3:
+                    all_started.set()
+                await asyncio.wait_for(all_started.wait(), timeout=2)
+            return await original(context, stage, schema, payload, **kwargs)
+
+        with patch.object(extractor, "_call_unbounded", gated):
+            result = await extract_claims(
+                "# T\n## S\nA factual sentence.",
+                decision_model=decision,
+                generation_model=generation,
+                max_concurrency=3,
+            )
+        self.assertEqual(
+            set(started), {("claim_check", 0), ("claim_check", 1), ("coverage", None)}
+        )
+        self.assertEqual([c.text for c in result.claims], ["Claim one.", "Claim two."])
+
+    async def test_shared_call_limit_across_sentences_and_providers(self):
+        from data_platform.digest.claimify import extractor
+
+        original = extractor._call_unbounded
+        active = peak = 0
+
+        async def delayed(*args, **kwargs):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            try:
+                await asyncio.sleep(0.005)
+                return await original(*args, **kwargs)
+            finally:
+                active -= 1
+
+        with patch.object(extractor, "_call_unbounded", delayed):
+            result, _ = await self.run_extract(
+                overrides={"claims": ["Claim one.", "Claim two.", "Claim three."]},
+                max_concurrency=2,
+            )
+        self.assertEqual(peak, 2)
+        self.assertEqual(active, 0)
+        self.assertEqual([s.index for s in result.sentences], [0, 1])
+        self.assertEqual(len(result.claims), 6)
+
+    async def test_concurrent_validation_failure_cleans_up_siblings(self):
+        from data_platform.digest.claimify import extractor
+
+        original = extractor._call_unbounded
+        sibling_started = asyncio.Event()
+        sibling_finished = asyncio.Event()
+
+        async def failing(context, stage, schema, payload, **kwargs):
+            if stage == "claim_check":
+                await asyncio.wait_for(sibling_started.wait(), timeout=2)
+                raise ClaimifyError(
+                    context.section.index, context.sentence.index, stage
+                )
+            if stage == "coverage":
+                sibling_started.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    sibling_finished.set()
+            return await original(context, stage, schema, payload, **kwargs)
+
+        with (
+            patch.object(extractor, "_call_unbounded", failing),
+            self.assertRaises(ClaimifyError) as caught,
+        ):
+            await self.run_extract("# T\n## S\nA factual sentence.", max_concurrency=2)
+        self.assertEqual(caught.exception.stage, "claim_check")
+        self.assertTrue(sibling_finished.is_set())
 
     async def test_typesafe_schema_translation(self):
         from pydantic_ai import Agent

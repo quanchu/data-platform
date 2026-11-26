@@ -23,6 +23,11 @@ HERE = Path(__file__).parent
 def create_app(
     *, store_root: Path | None = None, data_root: Path | None = None, executor=None
 ) -> FastAPI:
+    """Create the loopback demo API, static UI, and managed task lifecycle.
+
+    Optional roots select input and claim storage locations. An injected executor
+    replaces task execution for tests or embedding applications.
+    """
     files = DemoFiles(data_root or Path(".data"))
     tasks = Tasks(store_root or files.root / "claims-demo")
     manager = RunManager(executor or tasks)
@@ -30,6 +35,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app):
+        """Cancel and await all active runs when the application shuts down."""
         yield
         await manager.close()
 
@@ -42,6 +48,7 @@ def create_app(
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
+        """Reject cross-origin writes and prevent caching of demo responses."""
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
             if origin and origin != str(request.base_url).rstrip("/"):
@@ -55,6 +62,7 @@ def create_app(
         return response
 
     def get_run(run_id):
+        """Find an in-memory or explicitly saved run, raising HTTP 404 if absent."""
         if run_id not in manager.runs:
             restored = files.load_run(run_id)
             if restored is not None:
@@ -68,10 +76,12 @@ def create_app(
 
     @app.get("/")
     async def index():
+        """Serve the demo entry page."""
         return FileResponse(HERE / "static/index.html")
 
     @app.get("/api/capabilities")
     async def capabilities():
+        """Report provider credential availability and storage paths without exposing keys."""
         return {
             "providers": {
                 name: bool(os.getenv(name, "").strip())
@@ -85,14 +95,17 @@ def create_app(
 
     @app.post("/api/preview")
     async def preview(request: RunRequest):
+        """Return a restricted HTML preview of the submitted Markdown."""
         return {"html": render_preview(request.source)}
 
     @app.get("/api/documents")
     async def documents():
+        """List available Markdown inputs under the configured data root."""
         return files.documents()
 
     @app.get("/api/documents/content")
     async def document(path: str):
+        """Read one selected input, translating invalid paths and read errors to HTTP 422."""
         try:
             return files.read(path)
         except (ValueError, OSError) as exc:
@@ -100,6 +113,7 @@ def create_app(
 
     @app.post("/api/runs/{run_id}/save")
     async def save(run_id: str, request: SaveRequest | None = None):
+        """Persist a completed run and report validation or filesystem errors as HTTP errors."""
         try:
             return {
                 "files": files.save(
@@ -113,6 +127,7 @@ def create_app(
 
     @app.get("/api/examples")
     async def examples():
+        """Return the bundled Markdown examples in filename order."""
         return [
             {"name": path.name, "source": path.read_text(encoding="utf-8")}
             for path in sorted((HERE / "examples").glob("*.md"))
@@ -120,6 +135,7 @@ def create_app(
 
     @app.get("/api/claims")
     async def claims():
+        """List stored verified and unverified claims without creating an embedding index."""
         from ..digest.claim_store.storage import ClaimFiles
 
         files = ClaimFiles(tasks.store_root)
@@ -132,6 +148,7 @@ def create_app(
 
     @app.post("/api/runs", status_code=201)
     async def start_run(request: RunRequest):
+        """Validate a task request, restore its saved parent if needed, and start a run."""
         try:
             if request.parent_run_id and request.parent_run_id not in manager.runs:
                 restored = files.load_run(request.parent_run_id)
@@ -147,10 +164,12 @@ def create_app(
 
     @app.get("/api/runs/{run_id}")
     async def result(run_id: str):
+        """Return the current status and available result of a run."""
         return get_run(run_id).view()
 
     @app.post("/api/runs/{run_id}/cancel", status_code=202)
     async def cancel(run_id: str):
+        """Schedule run cancellation and acknowledge immediately while cleanup continues."""
         run = get_run(run_id)
         # Return promptly while cleanup keeps the active slot occupied.
         asyncio.create_task(manager.cancel(run))
@@ -158,6 +177,7 @@ def create_app(
 
     @app.get("/api/runs/{run_id}/events")
     async def events(run_id: str, request: Request):
+        """Stream run events from the client cursor using server-sent events."""
         run = get_run(run_id)
         try:
             cursor = int(request.headers.get("last-event-id", "-1")) + 1
@@ -166,6 +186,7 @@ def create_app(
         cursor = max(0, min(cursor, len(run.events)))
 
         async def stream():
+            """Yield ordered events and heartbeat comments until the run reaches a terminal state."""
             nonlocal cursor
             while True:
                 run.changed.clear()

@@ -11,6 +11,7 @@ from .models import ClaimRecord, Status
 
 
 def _hash(value: str) -> str:
+    """Return the SHA-256 hexadecimal digest of a UTF-8 string."""
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
@@ -29,10 +30,14 @@ def _claim_id(document_hash: str, source: str, claim) -> str:
 
 
 class ClaimFiles:
+    """Read and persist claim JSON files partitioned by verification status."""
+
     def __init__(self, root: Path):
+        """Bind claim storage to the supplied root directory."""
         self.root = root
 
     def _read(self, path: Path) -> ClaimRecord:
+        """Load a claim record and validate its relationship to the stored filename."""
         try:
             record = ClaimRecord.model_validate_json(path.read_text(encoding="utf-8"))
             if path.stem != record.id:
@@ -42,6 +47,7 @@ class ClaimFiles:
             raise ValueError(f"Invalid claim file {path}: {exc}") from exc
 
     def list_claims(self, status: Status) -> list[ClaimRecord]:
+        """Read all claim records from a validated status directory in stable order."""
         if status not in ("verified", "unverified"):
             raise ValueError("status must be verified or unverified")
         return [
@@ -50,6 +56,7 @@ class ClaimFiles:
 
     def get_claim(self, id: str) -> ClaimRecord | None:
         # Validate IDs before constructing a path from user input.
+        """Look up a claim ID in verified and unverified storage."""
         if len(id) != 64 or any(c not in "0123456789abcdef" for c in id):
             raise ValueError("Invalid claim ID")
         for status in ("verified", "unverified"):
@@ -62,6 +69,7 @@ class ClaimFiles:
         self, result: ExtractionResult, *, source: str
     ) -> list[ClaimRecord]:
         # Claimify retains parsed source content, not the original Markdown string.
+        """Create stable claim records from an extraction and save new unverified files."""
         document_hash = _hash(result.document.model_dump_json())
         sections = {s.index: s for s in result.document.sections}
         sentences = {

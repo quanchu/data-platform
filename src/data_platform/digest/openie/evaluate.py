@@ -12,6 +12,7 @@ from .extractor import extract_claims
 
 
 async def evaluate(cases, **kwargs):
+    """Run OpenIE fixture cases and collect statuses, timings, and pending human-review fields."""
     records = []
     statuses = Counter()
     started = time.monotonic()
@@ -47,6 +48,7 @@ async def evaluate(cases, **kwargs):
 
 
 def main():
+    """Require explicit live access and write an evaluation report to a new JSON file."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", type=Path)
     parser.add_argument("--output", type=Path, required=True)

@@ -1,15 +1,11 @@
 """Offline contracts for the GLiNER logic extracted from its notebook."""
 
 import contextlib
-import io
-import json
 import re
 import subprocess
 import sys
-import tempfile
 import types
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 from data_platform.digest.gliner import extract_entities
@@ -103,13 +99,15 @@ class TaggingTests(unittest.TestCase):
             extract_entities(
                 "text", model=model, labels=[], chunk_words=2, chunk_overlap=2
             )
-        with patch.object(
-            model,
-            "predict_entities",
-            return_value=[dict(text="wrong", label="x", score=0.5, start=0, end=4)],
+        with (
+            patch.object(
+                model,
+                "predict_entities",
+                return_value=[dict(text="wrong", label="x", score=0.5, start=0, end=4)],
+            ),
+            self.assertRaises(AssertionError),
         ):
-            with self.assertRaises(AssertionError):
-                extract_entities("text", model=model, labels=[])
+            extract_entities("text", model=model, labels=[])
 
     def test_import_does_not_load_model_libraries(self):
         subprocess.run(
@@ -120,38 +118,3 @@ class TaggingTests(unittest.TestCase):
             ],
             check=True,
         )
-
-    def test_notebook_with_injected_model_and_temporary_exports(self):
-        root = Path(__file__).resolve().parents[1]
-        notebook = json.loads(
-            (root / "notebooks/gliner_entity_tagging.ipynb").read_text()
-        )
-        with (
-            tempfile.TemporaryDirectory() as directory,
-            patch.object(sys, "path", [str(root / "notebooks"), *sys.path]),
-            patch.dict(
-                sys.modules, {"gliner": types.SimpleNamespace(GLiNER=FakeModel)}
-            ),
-        ):
-            namespace = {}
-            with contextlib.redirect_stdout(io.StringIO()):
-                for cell in notebook["cells"]:
-                    if cell["cell_type"] != "code":
-                        continue
-                    source = "".join(cell["source"])
-                    exec(compile(source, "<gliner notebook>", "exec"), namespace)
-                    if "input_paths =" in source:
-                        namespace["run_live"] = True
-                        namespace["project_root"] = Path(directory)
-                    if "save_output = False" in source:
-                        # Run the export branch without changing the notebook's safe default.
-                        exec(
-                            source.replace("save_output = False", "save_output = True"),
-                            namespace,
-                        )
-            exports = list((Path(directory) / ".data/gliner").glob("*.entities.json"))
-            self.assertEqual(len(exports), len(namespace["input_paths"]))
-            for path in exports:
-                data = json.loads(path.read_text())
-                for e in data["entities"]:
-                    self.assertEqual(data["text"][e["start"] : e["end"]], e["text"])

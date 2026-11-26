@@ -23,16 +23,25 @@ DEFAULT_MODEL = "openai:gpt-6-luna"
 
 
 class ReferenceResolver(Protocol):
-    async def resolve(self, *, title: str, section: Section) -> ResolutionResponse: ...
+    """Protocol for resolving sentence references within original section context."""
+
+    async def resolve(self, *, title: str, section: Section) -> ResolutionResponse:
+        """Return a resolution result for every sentence in the supplied section."""
+        ...
 
 
 class PropositionExtractor(Protocol):
+    """Protocol for extracting propositions from a source sentence and its resolution."""
+
     async def extract(
         self, *, sentence: Sentence, resolved: ResolvedSentence
-    ) -> ExtractionResponse: ...
+    ) -> ExtractionResponse:
+        """Return factual propositions and backend metadata for one resolved sentence."""
+        ...
 
 
 def validate_resolution(output: ResolutionOutput, section: Section) -> None:
+    """Require complete sentence coverage and source-supported replacement references."""
     originals = {s.index: s for s in section.sentences}
     ids = [s.sentence_index for s in output.sentences]
     if len(ids) != len(set(ids)) or set(ids) != set(originals):
@@ -67,6 +76,7 @@ def validate_resolution(output: ResolutionOutput, section: Section) -> None:
 
 
 def metadata(response) -> BackendMetadata:
+    """Convert a Pydantic AI response into backend identity and usage metadata."""
     return BackendMetadata(
         backend="pydantic-ai",
         model=response.response.model_name,
@@ -75,10 +85,14 @@ def metadata(response) -> BackendMetadata:
 
 
 class LLMReferenceResolver:
+    """Hosted typed reference resolver with source-alignment validation and retries."""
+
     def __init__(self, model: str | Model = DEFAULT_MODEL):
+        """Select the model used for section reference resolution."""
         self.model = model
 
     async def resolve(self, *, title: str, section: Section) -> ResolutionResponse:
+        """Resolve section references with typed validation and attach provider metadata."""
         agent = Agent(
             self.model,
             output_type=ResolutionOutput,
@@ -88,6 +102,7 @@ class LLMReferenceResolver:
 
         @agent.output_validator
         def validate(ctx: RunContext, output: ResolutionOutput) -> ResolutionOutput:
+            """Request a model retry when resolution coverage or replacement evidence is invalid."""
             try:
                 validate_resolution(output, section)
             except ValueError as exc:
@@ -112,12 +127,16 @@ class LLMReferenceResolver:
 
 
 class LLMPropositionExtractor:
+    """Hosted typed proposition extractor operating on resolved sentence text."""
+
     def __init__(self, model: str | Model = DEFAULT_MODEL):
+        """Select the model used for proposition extraction."""
         self.model = model
 
     async def extract(
         self, *, sentence: Sentence, resolved: ResolvedSentence
     ) -> ExtractionResponse:
+        """Generate typed propositions and attach model identity and usage."""
         agent = Agent(
             self.model,
             output_type=PropositionOutput,

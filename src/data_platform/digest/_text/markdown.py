@@ -9,6 +9,8 @@ from markdown_it.tree import SyntaxTreeNode
 
 @dataclass(frozen=True)
 class MarkdownBlock:
+    """Immutable Markdown block with original offsets and nested child blocks."""
+
     kind: str
     start: int
     end: int
@@ -16,6 +18,7 @@ class MarkdownBlock:
 
 
 def parse_tokens(source: str, *, tables: bool = False) -> list[Token]:
+    """Parse CommonMark tokens, optionally enabling table recognition."""
     parser = MarkdownIt("commonmark")
     if tables:
         parser.enable("table")
@@ -27,6 +30,7 @@ def parse_blocks(source: str, *, tables: bool = False) -> tuple[MarkdownBlock, .
     offsets = line_offsets(source)
 
     def blocks(nodes):
+        """Convert mapped syntax-tree nodes into nested source-offset blocks."""
         return tuple(
             MarkdownBlock(
                 node.type,
@@ -62,6 +66,7 @@ def list_spans(source: str) -> list[tuple[int, int]]:
 
 
 def line_offsets(source: str) -> list[int]:
+    """Return cumulative character offsets for line boundaries including the source end."""
     offsets = [0]
     for line in source.splitlines(keepends=True):
         offsets.append(offsets[-1] + len(line))

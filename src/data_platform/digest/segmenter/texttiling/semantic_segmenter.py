@@ -36,6 +36,7 @@ class EmbeddingGenerationError(RuntimeError):
     """Embedding failure with zero-based batch and sentence context."""
 
     def __init__(self, batch_index: int, sentence_index: int, detail: str):
+        """Annotate embedding failures with their batch, sentence, and diagnostic detail."""
         self.batch_index = batch_index
         self.sentence_index = sentence_index
         super().__init__(
@@ -56,6 +57,7 @@ def resolve_embedding_model(embedding_model: str | EmbeddingModel | None = None)
 
 @lru_cache(maxsize=2)
 def _cached_local_model(name: str, local_files_only: bool, use_e5_prefix: bool):
+    """Load and cache a CPU sentence-transformer with explicit offline and prefix settings."""
     try:
         from pydantic_ai.embeddings.sentence_transformers import (
             SentenceTransformerEmbeddingModel,
@@ -80,9 +82,13 @@ def _cached_local_model(name: str, local_files_only: bool, use_e5_prefix: bool):
     tokenizer = encoder.tokenizer
 
     class UntruncatedEmbeddingModel(SentenceTransformerEmbeddingModel):
+        """Sentence-transformer adapter that counts full input before tokenizer truncation."""
+
         async def count_tokens(self, text: str) -> int:
             # SentenceTransformer.tokenize truncates; budget using its raw tokenizer.
+            """Count untruncated tokens in a worker thread to avoid blocking the event loop."""
             def count():
+                """Tokenize with special tokens and return the full token count without truncation."""
                 return len(
                     tokenizer(
                         text, add_special_tokens=True, truncation=False, verbose=False
@@ -102,11 +108,13 @@ def _cached_local_model(name: str, local_files_only: bool, use_e5_prefix: bool):
 
 
 def _load_local_model(name: str, local_files_only: bool, use_e5_prefix: bool):
+    """Serialize access to cached local embedding model initialization."""
     with _LOAD_LOCK:
         return _cached_local_model(name, local_files_only, use_e5_prefix)
 
 
 async def _make_embedder(selected, local_files_only, local_model_path):
+    """Resolve hosted or local embeddings and return the embedder with any required query prefix."""
     from pydantic_ai import Embedder
 
     prefix = ""
@@ -121,6 +129,7 @@ async def _make_embedder(selected, local_files_only, local_model_path):
 
 
 def _normalize(vector):
+    """Return a unit embedding vector, rejecting empty, nonfinite, or zero-norm inputs."""
     if not vector or not all(math.isfinite(value) for value in vector):
         raise ValueError("Embedding vectors must be nonempty and finite")
     norm = math.sqrt(sum(value * value for value in vector))
@@ -171,6 +180,7 @@ def _embedding_batches(pieces):
 
 
 def _mean_vector(window):
+    """Average equal-dimensional vectors and normalize the mean unless it is zero."""
     values = [sum(column) / len(window) for column in zip(*window, strict=True)]
     return _normalize(values) if any(values) else values
 
@@ -178,6 +188,7 @@ def _mean_vector(window):
 async def _embed_sentences(
     text, sentences, selected, local_files_only, local_model_path
 ):
+    """Embed budget-bounded sentence chunks and aggregate normalized sentence vectors in order."""
     batch_index = sentence_index = 0
     try:
         embedder, prefix = await _make_embedder(
@@ -234,6 +245,7 @@ async def _embed_sentences(
 
 
 def _semantic_boundaries(vectors, sentences, paragraphs):
+    """Select paragraph boundaries from cosine similarities of adjacent sentence windows."""
     scores = []
     for gap in range(1, len(vectors)):
         left = _mean_vector(vectors[max(0, gap - _CONTEXT_SENTENCES) : gap])

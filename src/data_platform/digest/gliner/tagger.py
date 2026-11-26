@@ -4,6 +4,7 @@ from .._events import emit
 
 
 def _iter_chunks(text: str, model, chunk_words: int, chunk_overlap: int):
+    """Yield bounded text slices with original start offsets for entity inference."""
     tokens = list(model.data_processor.words_splitter(text))
     limit = min(chunk_words, int(model.config.max_len))
     if not 0 <= chunk_overlap < limit:

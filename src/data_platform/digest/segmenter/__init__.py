@@ -4,6 +4,7 @@ from .texttiling import __all__
 
 
 def __getattr__(name: str):
+    """Lazily expose supported TextTiling APIs without importing optional backends eagerly."""
     if name in __all__:
         from . import texttiling
 

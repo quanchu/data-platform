@@ -11,21 +11,27 @@ from ._parsing import USER_AGENT
 
 
 class Transport:
+    """Context-managed HTTP session with request pacing and bounded transient retries."""
+
     def __init__(self, args):
+        """Store timeout, delay, and retry settings before opening the session."""
         self.args = args
         self.client = None
         self.last_request = 0.0
 
     def __enter__(self):
+        """Open a requests session with the crawler user agent."""
         self.client = requests.Session()
         self.client.headers.update({"User-Agent": USER_AGENT})
         return self
 
     def __exit__(self, *_):
+        """Close the HTTP session when leaving the context."""
         if self.client:
             self.client.close()
 
     def get(self, url: str) -> str:
+        """Fetch decoded HTML with pacing and backoff, raising CrawlError on terminal failures."""
         for attempt in range(self.args.retries + 1):
             time.sleep(max(0, self.args.delay - (time.monotonic() - self.last_request)))
             self.last_request = time.monotonic()
