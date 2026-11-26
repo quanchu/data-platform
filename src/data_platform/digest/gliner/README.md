@@ -2,7 +2,7 @@
 
 Extract source-aligned entity mentions with a caller-loaded GLiNER model. The
 package contains the chunking and selection logic used by
-[the notebook](../../../../notebooks/gliner_entity_tagging.ipynb).
+the Python examples below.
 
 ```python
 from gliner import GLiNER

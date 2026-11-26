@@ -1,5 +1,7 @@
 # TextTiling segmentation and headings
 
+For an API-only implementation specification, see the [reimplementation guide](../../../../../docs/reimplementation/segmenter.md).
+
 Segmentation and heading generation are independent. In a notebook:
 
 ```python
@@ -16,7 +18,7 @@ headed = await generate_headings(sections, article_text=markdown_doc, max_concur
 segmented_doc = render_markdown(headed)
 ```
 
-Open [the notebook](../../../../../notebooks/article_segmentation.ipynb) for article loading, section inspection,
+Open [the notebook](../../../../../notebooks/01_segmentation.ipynb) for article loading, section inspection,
 backend comparisons, headings, display, and saving. In scripts use `asyncio.run`.
 
 ### Document titles and existing headings

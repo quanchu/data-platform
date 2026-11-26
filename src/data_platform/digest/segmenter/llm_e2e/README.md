@@ -1,5 +1,7 @@
 # End-to-end LLM segmentation
 
+For an API-only implementation specification, see the [reimplementation guide](../../../../../docs/reimplementation/segmenter.md).
+
 Ask one model to select section boundaries and write headings for article blocks,
 then prepend those headings locally. This is independent of
 [TextTiling](../texttiling/README.md) and uses no embedding stage.
@@ -60,7 +62,7 @@ uv run python -m unittest discover -s tests -p 'test_llm_e2e.py' -v
 ```
 
 Tests use deterministic model fixtures. See
-[the notebook](../../../../../notebooks/llm_e2e_segmentation.ipynb) for intermediate
+[the notebook](../../../../../notebooks/01_segmentation.ipynb) for intermediate
 inspection and optional saving.
 
 Complete Markdown lists, including continuation paragraphs and nested quotations,

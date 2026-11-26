@@ -95,7 +95,7 @@ uv run python -m data_platform.digest.openie.evaluate tests/fixtures/openie/case
 Live evaluation makes paid calls and requires a new output path. Override models
 with `--resolution-model` and `--extraction-model`. Review reference correctness,
 entailment, qualifier preservation, and coverage; status matches are diagnostic.
-See [the notebook](../../../../notebooks/openie.ipynb) for intermediate inspection
+See the Python examples below
 and an adapter example.
 
 Resolution workers return their stage records and resolved sentences; extraction

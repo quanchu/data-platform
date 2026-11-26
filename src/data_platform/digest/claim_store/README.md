@@ -1,6 +1,6 @@
 # Claim storage and conflict checking
 
-See [the walkthrough notebook](../../../../notebooks/claim_store.ipynb) for extraction,
+See [the walkthrough notebook](../../../../notebooks/05_comparison.ipynb) for extraction,
 manual approval, retrieval, comparison tables, and report export using fictional examples
 or your own Markdown files.
 

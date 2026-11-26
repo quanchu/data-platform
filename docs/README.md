@@ -18,6 +18,7 @@ maintaining a human-reviewed claim store.
 | Article ingestion | [Vingroup crawler](../src/data_platform/ingest/crawler/README.md) |
 | Lexical and semantic segmentation | [TextTiling](../src/data_platform/digest/segmenter/texttiling/README.md) |
 | End-to-end model segmentation | [LLM segmentation](../src/data_platform/digest/segmenter/llm_e2e/README.md) |
+| In-memory segmentation, extraction, comparison, and benchmark | [Structured APIs](../src/data_platform/digest/structured/README.md) |
 | Factual claim extraction | [Claimify](../src/data_platform/digest/claimify/README.md) |
 | Reference resolution and relation extraction | [OpenIE](../src/data_platform/digest/openie/README.md) |
 | Entity tagging | [GLiNER](../src/data_platform/digest/gliner/README.md) |
@@ -25,12 +26,24 @@ maintaining a human-reviewed claim store.
 | Demo controls, APIs, and provenance | [Live demo guide](../src/data_platform/demo/README.md) |
 
 Component guides stay beside their implementations and document the Python APIs.
-This folder is the entry point for navigating them.
+This folder is the entry point for navigating them and the API reimplementation specifications.
+
+## API reimplementation specifications
+
+- [Segmenter](reimplementation/segmenter.md): lexical and semantic TextTiling,
+  end-to-end LLM segmentation, and structured document APIs. Covers source
+  coordinates, algorithms, model contracts, rendering, failures, and acceptance tests.
+- [Claimify](reimplementation/claimify.md): section parsing, typed decisions,
+  generation, semantic repairs, shared concurrency, output records, and acceptance tests.
+
+Both guides are library/API specifications, independent of notebooks, command-line
+runners, and the demo UI. Exact prompt contracts are included as appendices.
 
 ## Data flow
 
 Articles in `.data/` can be segmented, then passed to Claimify or OpenIE. Extraction
-requires one H1 title and nonempty H2 subtitles. Recognized publication-date and
+with the legacy Claimify/OpenIE APIs requires one H1 title and nonempty H2 subtitles.
+The new structured APIs also accept unheaded Markdown. Recognized publication-date and
 author metadata can remain between the title and first section. Entity tagging
 can operate on the source directly.
 

@@ -6,6 +6,9 @@ notebooks demonstrate how to use them.
 
 Documentation: [guides and workflow index](docs/README.md).
 
+For composable in-memory APIs and command-line runners, see
+[structured segmentation, extraction, and comparison](src/data_platform/digest/structured/README.md).
+
 ## Setup
 
 From the repository root:
@@ -49,12 +52,12 @@ uv sync --extra offline
 | Method | Guide | Notebook |
 | --- | --- | --- |
 | Discover and fetch news into resumable JSONL | [Vingroup crawler](src/data_platform/ingest/crawler/README.md) | — |
-| Lexical or semantic segmentation and headings | [TextTiling](src/data_platform/digest/segmenter/texttiling/README.md) | [Article segmentation](notebooks/article_segmentation.ipynb) |
-| Model-selected boundaries and headings | [LLM segmentation](src/data_platform/digest/segmenter/llm_e2e/README.md) | [LLM segmentation](notebooks/llm_e2e_segmentation.ipynb) |
-| Verifiable factual claim extraction with checks | [Claimify](src/data_platform/digest/claimify/README.md) | [Claimify](notebooks/claimify.ipynb) |
-| Reference resolution and relation tuples | [OpenIE](src/data_platform/digest/openie/README.md) | [OpenIE](notebooks/openie.ipynb) |
-| Source-aligned entity tagging | [GLiNER](src/data_platform/digest/gliner/README.md) | [Entity tagging](notebooks/gliner_entity_tagging.ipynb) |
-| Manual approval, verified retrieval, and comparison | [Claim store](src/data_platform/digest/claim_store/README.md) | [Claim store](notebooks/claim_store.ipynb) |
+| Lexical or semantic segmentation and headings | [TextTiling](src/data_platform/digest/segmenter/texttiling/README.md) | [Article segmentation](notebooks/01_segmentation.ipynb) |
+| Model-selected boundaries and headings | [LLM segmentation](src/data_platform/digest/segmenter/llm_e2e/README.md) | [LLM segmentation](notebooks/01_segmentation.ipynb) |
+| Verifiable factual claim extraction with checks | [Claimify](src/data_platform/digest/claimify/README.md) | [Claimify](notebooks/03_extraction.ipynb) |
+| Reference resolution and relation tuples | [OpenIE](src/data_platform/digest/openie/README.md) | [OpenIE](src/data_platform/digest/openie/README.md) |
+| Source-aligned entity tagging | [GLiNER](src/data_platform/digest/gliner/README.md) | [Entity tagging](src/data_platform/digest/gliner/README.md) |
+| Manual approval, verified retrieval, and comparison | [Claim store](src/data_platform/digest/claim_store/README.md) | [Claim store](notebooks/05_comparison.ipynb) |
 
 Crawling produces raw article content. Claim extraction requires prepared Markdown
 with one H1 title and H2 sections; segmentation output must satisfy that contract
