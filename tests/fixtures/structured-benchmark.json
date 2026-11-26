@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "id": "revenue",
+      "family": "revenue-family",
+      "markdown": "Acme revenue was 20 million in 2024.",
+      "corpus": {
+        "original": "Acme revenue was 10 million in 2024."
+      },
+      "gold": [
+        {
+          "evidence_source": "original",
+          "conflict_type": "value",
+          "query_span": {
+            "start": 0,
+            "end": 36,
+            "text": "Acme revenue was 20 million in 2024."
+          },
+          "evidence_span": {
+            "start": 0,
+            "end": 36,
+            "text": "Acme revenue was 10 million in 2024."
+          }
+        }
+      ]
+    },
+    {
+      "id": "negation",
+      "family": "site-family",
+      "markdown": "Acme did not open the Hanoi site.",
+      "corpus": {
+        "original": "Acme opened the Hanoi site."
+      },
+      "gold": [
+        {
+          "evidence_source": "original",
+          "conflict_type": "negation",
+          "query_span": {
+            "start": 0,
+            "end": 33,
+            "text": "Acme did not open the Hanoi site."
+          },
+          "evidence_span": {
+            "start": 0,
+            "end": 27,
+            "text": "Acme opened the Hanoi site."
+          }
+        }
+      ]
+    },
+    {
+      "id": "unchanged",
+      "family": "site-family",
+      "markdown": "Acme opened the Hanoi site.",
+      "corpus": {
+        "original": "Acme opened the Hanoi site."
+      },
+      "gold": []
+    }
+  ]
+}
