@@ -7,8 +7,8 @@ from functools import lru_cache
 from threading import Lock
 from typing import TYPE_CHECKING
 
-from ..._events import emit
 from ..._async import run_blocking
+from ..._events import emit
 from ..._text.quotations import body_spans, prose_paragraphs
 from ..._text.sentences import sentence_spans as _sentences
 from .document_structure import (

@@ -18,7 +18,7 @@ headed = await generate_headings(sections, article_text=markdown_doc, max_concur
 segmented_doc = render_markdown(headed)
 ```
 
-Open [the notebook](../../../../../notebooks/01_segmentation.ipynb) for article loading, section inspection,
+Open [the notebook](../../../../../notebooks/01_segmenter.ipynb) for article loading, section inspection,
 backend comparisons, headings, display, and saving. In scripts use `asyncio.run`.
 
 ### Document titles and existing headings
@@ -237,5 +237,5 @@ Notebooks load the project `.env` through `setup_notebook()`. Direct library cal
 must load it themselves or supply process credentials/configured model objects.
 The article notebook's `method="counts"` and `run_headings=False` defaults are offline.
 Concurrency defaults to 20 for classification and heading generation. Embedding
-batches remain sequential; GLiNER inference and the end-to-end LLM segmenter's
+batches remain sequential; the end-to-end LLM segmenter's
 single request do not have a `max_concurrency` parameter.

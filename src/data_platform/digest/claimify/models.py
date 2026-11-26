@@ -4,8 +4,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from ..source import Document, Record, Sentence, Span, Text
-from ..source import Section as Section
+from ..source import Document, Record, Section, Sentence, Span, Text
 
 
 class Rewrite(Record):
@@ -57,3 +56,19 @@ class ExtractionResult(Record):
     sentences: list[SentenceResult] = Field(default_factory=list)
     claims: list[Claim] = Field(default_factory=list)
     requested_models: dict[str, str] = Field(default_factory=dict)
+
+
+__all__ = [
+    "Claim",
+    "Document",
+    "ExtractionResult",
+    "GeneratedClaims",
+    "Record",
+    "Rewrite",
+    "Section",
+    "Sentence",
+    "SentenceResult",
+    "Span",
+    "StageRecord",
+    "Text",
+]

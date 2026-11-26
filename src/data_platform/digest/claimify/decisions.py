@@ -4,8 +4,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from .models import Record
 from . import prompts
+from .models import Record
 
 
 class Selection(Record):

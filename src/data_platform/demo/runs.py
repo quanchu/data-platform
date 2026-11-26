@@ -75,9 +75,7 @@ class RunManager:
                 "Another task is running. Cancel it or wait for completion."
             )
         while len(self.runs) >= 12:
-            oldest = next(
-                run_id for run_id in self.runs if run_id != request.parent_run_id
-            )
+            oldest = next(iter(self.runs))
             del self.runs[oldest]
         run = Run(request=request)
         self.runs[run.id] = run

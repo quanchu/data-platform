@@ -1,339 +1,60 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
- <head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1" name="viewport"/>
-  <title>
-   Digest Lab · Live processing
-  </title>
-  <link href="/static/style.css" rel="stylesheet"/>
- </head>
- <body>
-  <header>
-   <div class="brand">
-    <span class="logo">
-     d.
-    </span>
-    <div>
-     DATA PLATFORM
-     <span class="subbrand">
-      PROCESSING LAB
-     </span>
-    </div>
-   </div>
-   <div class="header-note">
-    <span class="dot">
-    </span>
-    Local live workspace
-    <span id="readiness">
-    </span>
-   </div>
-  </header>
-  <main>
-   <section class="intro">
-    <div>
-     <div class="eyebrow">
-      FROM SOURCE TO STRUCTURE
-     </div>
-     <h1>
-      See the reasoning.
-      <br/>
-      <span>
-       Follow the evidence.
-      </span>
-     </h1>
-     <p>
-      Run a processing task and follow each step back to the original article.
-     </p>
-    </div>
-    <div class="intro-aside">
-     <span class="number">
-      01—05
-     </span>
-     <span>
-      Five workflows.
-      <br/>
-      One source of truth.
-     </span>
-    </div>
-   </section>
-   <nav aria-label="Processing tasks" id="tabs">
-   </nav>
-   <section class="toolbar">
-    <div class="input-tools">
-     <label>
-      .data Markdown
-      <select id="example">
-      </select>
-     </label>
-     <button id="refresh-documents">Refresh files</button>
-     <label class="file-button">
-      Open Markdown
-      <input accept=".md,.txt,text/plain,text/markdown" id="file" type="file"/>
-     </label>
-     <button id="edit">
-      Edit source
-     </button>
-    </div>
-    <div>
-     <button disabled="" id="cancel">
-      Stop task
-     </button>
-     <button class="primary" id="run">
-      Run segmentation
-      <span>
-       ↗
-      </span>
-     </button>
-    </div>
-   </section>
-   <section hidden="" id="editor-panel">
-    <label for="editor">
-     Markdown source
-    </label>
-    <textarea id="editor" spellcheck="false"></textarea>
-    <button class="primary" id="apply">
-     Use this source
-    </button>
-   </section>
-   <details class="settings">
-    <summary>
-     Task settings
-     <span id="settings-hint">
-      Lexical segmentation · no model required
-     </span>
-    </summary>
-    <div class="settings-grid">
-     <label data-tasks="segmentation">
-      Method
-      <select id="method">
-       <option value="counts">
-        Lexical counts · offline
-       </option>
-       <option value="tfidf">
-        TF-IDF · offline extra
-       </option>
-       <option selected="" value="semantic">
-        Semantic embeddings
-       </option>
-       <option value="llm">
-        End-to-end LLM
-       </option>
-      </select>
-     </label>
-     <label class="check" data-tasks="segmentation">
-      <input checked="" id="detect" type="checkbox"/>
-      Classify heading candidates
-     </label>
-     <label class="check" data-tasks="segmentation">
-      <input checked="" id="headings" type="checkbox"/>
-      Generate headings
-     </label>
-     <label data-tasks="segmentation claimify openie">
-      Generation model
-      <input id="generation-model" value="openai:gpt-6-luna"/>
-     </label>
-     <label data-tasks="claimify claim_store">
-      Decision model
-      <input id="decision-model" value="typesafe:jev-latest"/>
-     </label>
-     <label data-tasks="segmentation claim_store">
-      Embedding model
-      <input id="embedding-model" placeholder="Automatic selection"/>
-     </label>
-     <label data-tasks="segmentation">
-      Local embedding path
-      <input id="local-path" placeholder="Optional cached model directory"/>
-     </label>
-     <label class="check" data-tasks="segmentation entities">
-      <input checked="" id="local-only" type="checkbox"/>
-      Use cached local weights only
-     </label>
-     <label data-tasks="claimify">
-      Question / context
-      <input id="question" placeholder="Optional"/>
-     </label>
-     <label data-tasks="entities">
-      Entity model
-      <input id="entity-model" value="urchade/gliner_multi-v2.1"/>
-     </label>
-     <label data-tasks="entities">
-      Entity labels
-      <input id="labels" value="company name, date, email, person name"/>
-     </label>
-     <label data-tasks="entities">
-      Confidence threshold
-      <input id="threshold" max="0.99" min="0.01" step="0.05" type="number" value="0.5"/>
-     </label>
-     <label data-tasks="claim_store">
-      Action
-      <select id="store-action">
-       <option value="save">
-        Save Claimify output as unverified
-       </option>
-       <option value="compare">
-        Save and compare with verified claims
-       </option>
-       <option value="retrieve">
-        Retrieve verified claims using source as query
-       </option>
-      </select>
-     </label>
-     <label data-tasks="claim_store">
-      Matches per claim
-      <input id="top-k" max="100" min="1" type="number" value="5"/>
-     </label>
-     <label>
-      Concurrent requests
-      <input id="concurrency" max="20" min="1" type="number" value="20"/>
-     </label>
-    </div>
-    <p>
-     Model-based tasks make real requests using server credentials. Local weights load on first use; disable cached-only mode to permit downloading them.
-    </p>
-   </details>
-   <div class="run-strip">
-    <span id="status" role="status">
-     Ready to explore
-    </span>
-    <span id="source-name">
-    </span>
-    <button hidden="" id="view-final">View final result</button>
-    <button disabled="" id="download">
-     Download result ↓
-    </button>
-   </div>
-   <section class="workspace">
-    <article class="panel source-panel">
-     <div class="panel-heading">
-      <h2>
-       <span>
-        01
-       </span>
-       Source document
-      </h2>
-      <span id="char-count">
-      </span>
-     </div>
-     <div class="legend">
-      <i>
-      </i>
-      Selected evidence
-      <span id="source-kind">
-       Original Markdown
-      </span>
-     </div>
-     <div class="markdown-controls source-controls" role="group" aria-label="Source document view">
-      <button id="source-raw-button" aria-pressed="true" aria-controls="source">Raw Markdown</button>
-      <button id="source-preview-button" aria-pressed="false" aria-controls="source-preview">Rendered preview</button>
-     </div>
-     <pre id="source" tabindex="0"></pre>
-     <div hidden="" id="source-preview"></div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digest · Article to claims</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/presentation.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/">digest<span class="brand-dot">.</span></a><span class="local-label">LOCAL WORKSPACE</span></header>
+<main>
+  <section class="heading"><div><p class="eyebrow">ARTICLE → SECTIONS → CLAIMS</p><h1>Make the article useful.</h1><p class="subtitle">Organize the source. Extract the facts. Review the result.</p></div><span id="readiness" class="readiness">Connecting…</span></section>
+  <nav class="steps" aria-label="Workflow">
+    <button id="segment-tab" class="step active" aria-pressed="true"><span>01</span> Segment article</button>
+    <span class="step-arrow" aria-hidden="true">→</span>
+    <button id="claimify-tab" class="step" aria-pressed="false"><span>02</span> Extract claims</button>
+  </nav>
+  <section class="workspace">
+    <article class="panel">
+      <div class="panel-title"><h2>Source</h2><span id="source-count" class="muted">0 characters</span></div>
+      <div class="source-tools">
+        <label class="sr-only" for="documents">Choose an article</label><select id="documents"><option value="">Choose an article…</option></select>
+        <button id="refresh" class="icon-button" title="Refresh articles" aria-label="Refresh articles">↻</button>
+        <button id="open-file">Open file</button><input id="file" type="file" accept=".md,.txt,text/plain,text/markdown" hidden>
+      </div>
+      <label class="sr-only" for="source">Article Markdown</label>
+      <textarea id="source" spellcheck="false" placeholder="Paste your article here, or choose a Markdown file above."></textarea>
+      <div class="source-footer"><span id="source-name">Untitled article</span><button id="load-example" class="text-button">Try an example</button></div>
     </article>
-    <article class="panel result-panel">
-     <div class="panel-heading">
-      <h2>
-       <span>
-        02
-       </span>
-       What changed
-      </h2>
-      <span class="badge">
-       LIVE
-      </span>
-     </div>
-     <div id="stage-summary">
-      <h3>
-       Start with your source.
-      </h3>
-      <p>
-       Lists stay intact. Every extracted statement keeps a link to its original sentence.
-      </p>
-     </div>
-     <div id="chart">
-     </div>
-     <div id="cards">
-     </div>
-     <details id="technical">
-      <summary>
-       Inspect stage details
-      </summary>
-      <pre id="details"></pre>
-     </details>
-     <div id="handoffs">
-     </div>
+    <article class="panel result-panel" aria-labelledby="result-title">
+      <div class="panel-title"><h2 id="result-title">Segmented article</h2><div id="result-views" hidden><button id="preview-view" class="small active" aria-pressed="true">Preview</button><button id="markdown-view" class="small" aria-pressed="false">Markdown</button></div></div>
+      <div id="empty" class="empty"><span class="empty-icon" aria-hidden="true">¶</span><h3>A little structure goes a long way.</h3><p>Sections and headings will appear here.<br>Your article’s wording stays intact.</p></div>
+      <iframe id="preview" title="Segmented article preview" sandbox="" hidden></iframe>
+      <pre id="markdown" hidden tabindex="0"></pre>
+      <div id="claims" hidden></div>
+      <div id="result-actions" class="result-actions" hidden><button id="download">Download</button><button id="save">Save locally</button><button id="use-result" class="primary">Continue to claims →</button></div>
     </article>
-    <article class="panel timeline-panel">
-     <div class="panel-heading">
-      <h2>
-       <span>
-        03
-       </span>
-       Processing steps
-      </h2>
-     </div>
-     <div class="playback">
-      <button aria-label="Previous logical stage" id="prev">
-       ←
-      </button>
-      <button aria-label="Next logical stage" id="next">
-       →
-      </button>
-      <label>
-       <input checked="" id="follow" type="checkbox"/>
-       Follow live
-      </label>
-      <span id="event-count">
-       0 steps
-      </span>
-     </div>
-     <p class="playback-note">
-      Toggle a stage to inspect its evidence. Follow live tracks incoming work.
-     </p>
-     <ol id="timeline">
-      <li class="empty">
-       Your processing steps will appear here as they happen.
-      </li>
-     </ol>
-    </article>
-   </section>
-   <section class="panel" hidden="" id="final-panel">
-    <div class="panel-heading">
-     <h2 id="final-title">Final result</h2>
-     <button class="primary" id="save-result">Save result</button>
-    </div>
-    <label class="save-directory">Save folder
-     <input id="save-directory" type="text" placeholder=".data/demo-results"/>
-    </label>
-    <p class="save-help">Optional: choose another local folder. Relative paths start at the server's working directory. Each run gets its own subfolder.</p>
-    <p id="final-summary"></p>
-    <div id="final-output"></div>
-    <details><summary>Complete result JSON</summary><pre id="final-json"></pre></details>
-    <p id="save-status" role="status"></p>
-   </section>
-   <section hidden="" id="store-panel">
-    <h2>
-     Human-reviewed claim store
-    </h2>
-    <p id="store-description">
-    </p>
-    <button id="refresh-claims">
-     Refresh files
-    </button>
-    <div id="store-records">
-    </div>
-   </section>
-   <footer>
-    <span>
-     DIGEST LAB / SOURCE-ALIGNED PROCESSING
-    </span>
-    <span>
-     Results are assertions for review, not independently verified facts.
-    </span>
-   </footer>
-  </main>
-  <script defer="" src="/static/presentation.js"></script>
-  <script defer="" src="/static/app.js">
-  </script>
- </body>
+  </section>
+  <section class="action-bar">
+    <div><p id="task-description">One LLM pass for boundaries and headings, including plain source labels.</p><p id="status" role="status" aria-live="polite">Choose an article to begin.</p></div>
+    <div class="run-buttons"><span id="elapsed" class="muted"></span><button id="cancel" hidden>Stop</button><button id="run" class="primary" disabled>Segment article →</button></div>
+  </section>
+  <p id="error" class="error" role="alert" hidden></p>
+  <p id="save-status" class="muted" role="status"></p>
+  <div class="secondary">
+    <details id="settings"><summary>Model settings</summary><div class="settings-grid">
+      <label>Generation model<input id="generation-model" value="openai:gpt-6-luna"></label>
+      <label data-claimify hidden>Decision model<input id="decision-model" value="typesafe:jev-latest"></label>
+      <label data-claimify hidden>Concurrent requests<input id="concurrency" type="number" min="1" max="20" value="20"></label>
+      <label data-claimify hidden>Question / context<input id="question" placeholder="Optional"></label>
+      <label>Save folder<input id="save-directory" placeholder="Default local results folder"></label>
+    </div><p class="muted">Uses credentials configured on the server. Saving is always explicit.</p></details>
+    <details id="activity"><summary>Run details <span id="activity-count" class="muted"></span></summary><ol id="events"></ol><details id="json-details" hidden><summary>Complete result JSON</summary><pre id="result-json"></pre></details></details>
+  </div>
+  <footer>Claims are extracted statements for review, not independently verified facts.</footer>
+</main>
+</body>
 </html>

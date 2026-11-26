@@ -8,7 +8,7 @@ from ..._text.quotations import (
     quotation_spans,
 )
 
-__all__ = [
+__all__ = [  # noqa: RUF022 -- preserve the public export order
     "QuotationSpan",
     "paragraph_spans",
     "quotation_spans",

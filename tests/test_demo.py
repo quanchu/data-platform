@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from support import Extractor, Resolver, models
+from support import models
 
 from data_platform.demo.models import RunRequest
 from data_platform.demo.runs import RunManager, blocking_call
@@ -58,7 +58,7 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
             return {}
 
         manager = RunManager(execute)
-        run = manager.start(RunRequest(task="entities", source=SOURCE))
+        run = manager.start(RunRequest(task="segmentation", source=SOURCE))
         self.addCleanup(release.set)
         await asyncio.to_thread(started.wait, 2)
         cancelling = asyncio.create_task(manager.cancel(run))
@@ -84,54 +84,28 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(failed.status, "failed")
         self.assertEqual(failed.error, "fixture failure")
 
-    async def test_real_extraction_handoffs_and_store_is_unverified(self):
-        with tempfile.TemporaryDirectory() as directory:
-            tasks = Tasks(Path(directory))
-            manager = RunManager(tasks)
-            tasks.manager = manager
-            from data_platform.digest import claimify, openie
+    async def test_real_claimify_adapter(self):
+        from data_platform.digest import claimify
 
-            original_claimify, original_openie = (
-                claimify.extract_claims,
-                openie.extract_claims,
+        tasks = Tasks()
+        manager = RunManager(tasks)
+        original = claimify.extract_claims
+        decision, generation, _ = models()
+
+        async def fixture(source, **kwargs):
+            return await original(
+                source, decision_model=decision, generation_model=generation
             )
-            decision, generation, _ = models()
 
-            async def claimify_fixture(source, **kwargs):
-                return await original_claimify(
-                    source, decision_model=decision, generation_model=generation
-                )
-
-            async def openie_fixture(source, **kwargs):
-                return await original_openie(
-                    source, resolver=Resolver(), extractor=Extractor()
-                )
-
-            with patch.object(claimify, "extract_claims", side_effect=claimify_fixture):
-                extraction = manager.start(RunRequest(task="claimify", source=SOURCE))
-                await extraction.worker
-            self.assertEqual(extraction.status, "completed", extraction.error)
-            self.assertIn("selection", [event["stage"] for event in extraction.events])
-            self.assertIn("coverage", [event["stage"] for event in extraction.events])
-            request = tasks.validate(
-                RunRequest(task="claim_store", parent_run_id=extraction.id)
-            )
-            saved = manager.start(request)
-            await saved.worker
-            self.assertEqual(saved.status, "completed", saved.error)
-            self.assertEqual(
-                len(list((Path(directory) / "verified").glob("*.json"))), 0
-            )
-            self.assertEqual(len(saved.result["records"]), 1)
-            self.assertEqual(saved.document_id, extraction.document_id)
-            with patch.object(openie, "extract_claims", side_effect=openie_fixture):
-                relations = manager.start(RunRequest(task="openie", source=SOURCE))
-                await relations.worker
-            self.assertEqual(relations.status, "completed", relations.error)
-            self.assertIn("resolution", [event["stage"] for event in relations.events])
-            for event in extraction.events:
-                for span in event["spans"]:
-                    self.assertLessEqual(span["end"], len(SOURCE))
+        with patch.object(claimify, "extract_claims", side_effect=fixture):
+            run = manager.start(RunRequest(task="claimify", source=SOURCE))
+            await run.worker
+        self.assertEqual(run.status, "completed", run.error)
+        self.assertTrue(run.result["claims"])
+        self.assertIn("coverage", [e["stage"] for e in run.events])
+        for event in run.events:
+            for span in event["spans"]:
+                self.assertLessEqual(span["end"], len(SOURCE))
 
 
 @unittest.skipUnless(
@@ -145,10 +119,10 @@ class HTTPTests(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as directory,
-            TestClient(create_app(store_root=Path(directory))) as client,
+            TestClient(create_app(data_root=Path(directory))) as client,
         ):
             self.assertEqual(client.get("/").status_code, 200)
-            self.assertIn("Follow the evidence", client.get("/").text)
+            self.assertIn("Make the article useful", client.get("/").text)
             examples = client.get("/api/examples").json()
             source = next(e["source"] for e in examples if e["name"] == "list-aware.md")
             response = client.post(
@@ -214,110 +188,6 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(
                 client.get(f"/api/runs/{run_id}").json()["error"], "fixture failure"
             )
-
-
-class TaskAdapterTests(unittest.IsolatedAsyncioTestCase):
-    async def test_entity_adapter_observes_thread_events(self):
-        with tempfile.TemporaryDirectory() as directory:
-            tasks = Tasks(Path(directory))
-            manager = RunManager(tasks)
-            tasks.manager = manager
-
-            def infer(request):
-                emit("entity_chunk", spans=[(0, 1)])
-                return [
-                    {
-                        "text": "😀",
-                        "start": 0,
-                        "end": 1,
-                        "label": "symbol",
-                        "score": 1.0,
-                    }
-                ]
-
-            with patch.object(tasks, "_tag_entities", side_effect=infer):
-                run = manager.start(RunRequest(task="entities", source=SOURCE))
-                await run.worker
-            self.assertEqual(run.status, "completed")
-            self.assertEqual(run.result["entities"][0]["text"], "😀")
-            self.assertEqual(
-                [event["stage"] for event in run.events], ["run", "entity_chunk", "run"]
-            )
-
-    async def test_live_comparison_adapter_with_injected_models(self):
-        from pydantic_ai.messages import ModelResponse, ToolCallPart
-        from pydantic_ai.models.function import FunctionModel
-        from support import Embeddings
-
-        from data_platform.digest import claim_store, claimify
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            tasks = Tasks(root)
-            manager = RunManager(tasks)
-            tasks.manager = manager
-            decision, generation, _ = models()
-            extracted = await claimify.extract_claims(
-                SOURCE, decision_model=decision, generation_model=generation
-            )
-
-            async def prepared(request):
-                return extracted.model_dump(mode="json")
-
-            manager.execute = prepared
-            parent = manager.start(RunRequest(task="claimify", source=SOURCE))
-            await parent.worker
-            manager.execute = tasks
-            model = FunctionModel(
-                lambda messages, info: ModelResponse(
-                    parts=[
-                        ToolCallPart(
-                            info.output_tools[0].name, {"verdict": "equivalent"}
-                        )
-                    ]
-                )
-            )
-            store = claim_store.ClaimStore(
-                root, embedding_model=Embeddings(), comparison_model=model
-            )
-            approved = store.store_unverified(extracted, source="previous.md")[0]
-            (root / "unverified" / f"{approved.id}.json").rename(
-                root / "verified" / f"{approved.id}.json"
-            )
-            with patch.object(claim_store, "ClaimStore", return_value=store):
-                request = tasks.validate(
-                    RunRequest(
-                        task="claim_store",
-                        parent_run_id=parent.id,
-                        store_action="compare",
-                    )
-                )
-                run = manager.start(request)
-                await run.worker
-            self.assertEqual(run.status, "completed", run.error)
-            self.assertEqual(
-                run.result["comparisons"][0]["decision"]["verdict"], "equivalent"
-            )
-            self.assertIn("retrieval", [event["stage"] for event in run.events])
-            self.assertIn("comparison", [event["stage"] for event in run.events])
-            self.assertEqual(len(list((root / "verified").glob("*.json"))), 1)
-
-    async def test_parent_survives_history_eviction(self):
-        async def execute(request):
-            return {}
-
-        manager = RunManager(execute)
-        parent = manager.start(RunRequest(task="claimify", source=SOURCE))
-        await parent.worker
-        for _ in range(11):
-            run = manager.start(RunRequest(task="segmentation", source=SOURCE))
-            await run.worker
-        child = manager.start(
-            RunRequest(task="claim_store", source=SOURCE, parent_run_id=parent.id)
-        )
-        await child.worker
-        self.assertIn(parent.id, manager.runs)
-        self.assertEqual(len(manager.runs), 12)
 
 
 class DemoFileTests(unittest.TestCase):

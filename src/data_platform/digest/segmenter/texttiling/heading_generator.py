@@ -8,11 +8,10 @@ from pydantic import BaseModel, field_validator
 from pydantic_ai import Agent
 from pydantic_ai.models import Model
 
-from .prompts import HEADING_INSTRUCTIONS as HEADING_INSTRUCTIONS
-
-from ..._events import emit
 from ..._async import ordered_map, positive_int
+from ..._events import emit
 from .models import Section
+from .prompts import HEADING_INSTRUCTIONS
 
 DEFAULT_MODEL = "openai:gpt-6-luna"
 

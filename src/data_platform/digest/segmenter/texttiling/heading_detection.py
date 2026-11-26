@@ -9,15 +9,14 @@ from pydantic import BaseModel, StrictBool
 from pydantic_ai import Agent
 from pydantic_ai.models import Model
 
-from .prompts import DECISION_INSTRUCTIONS as DECISION_INSTRUCTIONS
-
-from ..._events import emit
 from ..._async import ordered_map, positive_int
+from ..._events import emit
 from .document_structure import (
     DocumentStructure,
     confirm_candidates,
     parse_document_structure,
 )
+from .prompts import DECISION_INSTRUCTIONS
 
 _LOG = logging.getLogger(__name__)
 

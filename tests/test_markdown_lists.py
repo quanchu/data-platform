@@ -81,6 +81,7 @@ class ListTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_semantic_requests_exclude_lists_and_introductions(self):
         from pydantic_ai.embeddings import TestEmbeddingModel
+
         from data_platform.digest._events import observe
 
         model = TestEmbeddingModel()
@@ -125,6 +126,7 @@ class ListTests(unittest.IsolatedAsyncioTestCase):
     async def test_heading_does_not_split_long_list(self):
         from pydantic_ai.messages import ModelResponse, ToolCallPart
         from pydantic_ai.models.function import FunctionModel
+
         from data_platform.digest.segmenter.texttiling import (
             generate_headings,
             render_markdown,

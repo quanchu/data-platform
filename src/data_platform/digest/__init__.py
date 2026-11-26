@@ -1,1 +1,1 @@
-"""Document segmentation, claim extraction, retrieval, and comparison tools."""
+"""Markdown segmentation and section-scoped Claimify extraction."""

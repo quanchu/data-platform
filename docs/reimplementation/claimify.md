@@ -2,7 +2,7 @@
 
 Reimplement Claimify as an asynchronous Python API that turns section-structured Markdown into standalone factual claim text. It selects verifiable content, removes subjective content, resolves references only when the supplied context permits it, generates claims, and checks both individual claims and set-level coverage.
 
-This is the `data_platform.digest.claimify` pipeline. It is not the structured extraction API that produces predicates, arguments, normalized values, target IDs, and audit categories. Claimify returns claim text plus original sentence coordinates. It does not retrieve reference documents, compare conflicts, verify facts against external sources, or automatically approve claims.
+This is the `data_platform.digest.claimify` pipeline. Claimify returns claim text plus original sentence coordinates. It does not retrieve reference documents, compare conflicts, verify facts against external sources, or automatically approve claims.
 
 The library accepts strings and configured provider objects. Files, credential loading, persistence, transport endpoints, and user interfaces belong to callers. The [segmenter guide](segmenter.md) defines the preceding segmentation APIs and their source-preservation contracts.
 
@@ -112,7 +112,7 @@ The parser constructs aligned spans; the `Span` model itself does not enforce or
 
 `ExtractionResult.sentences` follows source order. Its flattened `claims` follows sentence order and, within each sentence, the generation model's claim order. Stage traces follow successful completion order, so concurrent `claim_check` and `coverage` stages can appear in different orders.
 
-Do not add a predicate or an argument object to this API's `Claim`. That would be a different output contract. Consumers of the structured extraction format need an explicit adapter rather than a renamed JSON file.
+Do not add a predicate or an argument object to this API's `Claim`. That would be a different output contract.
 
 ### Sentence statuses
 
@@ -345,7 +345,7 @@ For each stage invocation:
 
 Record the actual response model name, not only the requested alias. Copy confidence from provider details when available; otherwise use `None`. Store available usage counters from the agent result, including retries aggregated by the provider library. Do not invent missing token or monetary values.
 
-The public `StageRecord` contains output, model, confidence, and usage. It does not have a per-stage latency field. Per-document wall time can be measured by callers. Do not substitute the structured pipeline's `.runs` contract for Claimify's per-sentence `.stages`.
+The public `StageRecord` contains output, model, confidence, and usage. It does not have a per-stage latency field. Per-document wall time can be measured by callers.
 
 Concurrent stage records append in completion order. A `claim_check` record does not independently carry its candidate index in the current public schema; the request observation includes `claim_index`. Consumers must not infer candidate identity solely from stage-list position. Adding an index or stable call ID would be a separate schema extension.
 

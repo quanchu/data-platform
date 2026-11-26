@@ -20,18 +20,15 @@ from .tasks import Tasks
 HERE = Path(__file__).parent
 
 
-def create_app(
-    *, store_root: Path | None = None, data_root: Path | None = None, executor=None
-) -> FastAPI:
+def create_app(*, data_root: Path | None = None, executor=None) -> FastAPI:
     """Create the loopback demo API, static UI, and managed task lifecycle.
 
-    Optional roots select input and claim storage locations. An injected executor
+    The optional data root selects input and result locations. An injected executor
     replaces task execution for tests or embedding applications.
     """
     files = DemoFiles(data_root or Path(".data"))
-    tasks = Tasks(store_root or files.root / "claims-demo")
+    tasks = Tasks()
     manager = RunManager(executor or tasks)
-    tasks.manager = manager
 
     @asynccontextmanager
     async def lifespan(app):
@@ -87,7 +84,6 @@ def create_app(
                 name: bool(os.getenv(name, "").strip())
                 for name in ("OPENAI_API_KEY", "TYPESAFE_API_KEY")
             },
-            "store_root": str(tasks.store_root),
             "max_runs": 12,
             "data_root": str(files.root),
             "result_root": str(files.results),
@@ -133,27 +129,10 @@ def create_app(
             for path in sorted((HERE / "examples").glob("*.md"))
         ]
 
-    @app.get("/api/claims")
-    async def claims():
-        """List stored verified and unverified claims without creating an embedding index."""
-        from ..digest.claim_store.storage import ClaimFiles
-
-        files = ClaimFiles(tasks.store_root)
-        return {
-            status: [
-                record.model_dump(mode="json") for record in files.list_claims(status)
-            ]
-            for status in ("unverified", "verified")
-        }
-
     @app.post("/api/runs", status_code=201)
     async def start_run(request: RunRequest):
-        """Validate a task request, restore its saved parent if needed, and start a run."""
+        """Validate a task request and start a run."""
         try:
-            if request.parent_run_id and request.parent_run_id not in manager.runs:
-                restored = files.load_run(request.parent_run_id)
-                if restored is not None:
-                    manager.runs[restored.id] = restored
             request = tasks.validate(request)
             run = manager.start(request)
         except ValueError as exc:

@@ -82,9 +82,8 @@ uv run python -m data_platform.digest.claimify.evaluate tests/fixtures/claimify/
 
 The first command is offline. The second makes paid provider calls and writes a
 report for human semantic review; use a new output path. Offline tests do not prove
-claim accuracy. See [implementation notes](IMPLEMENTATION_PLAN.md),
-[the notebook](../../../../notebooks/07_claimify.ipynb), and
-[OpenIE](../openie/README.md) for the tuple-based alternative.
+claim accuracy. See [API reimplementation guide](../../../../docs/reimplementation/claimify.md),
+[the notebook](../../../../notebooks/02_claimify.ipynb).
 
 ## Reading and observing the workflow
 

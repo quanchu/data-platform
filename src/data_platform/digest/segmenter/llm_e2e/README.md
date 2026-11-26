@@ -62,10 +62,19 @@ uv run python -m unittest discover -s tests -p 'test_llm_e2e.py' -v
 ```
 
 Tests use deterministic model fixtures. See
-[the notebook](../../../../../notebooks/01_segmentation.ipynb) for intermediate
+[the notebook](../../../../../notebooks/01_segmenter.ipynb) for intermediate
 inspection and optional saving.
 
 Complete Markdown lists, including continuation paragraphs and nested quotations,
 are protected input blocks. Internal blank lines do not create separate heading
 slots. A preceding colon-ended introduction remains attached. Model instructions
 live in `prompts.py`; `pipeline.INSTRUCTIONS` remains available for compatibility.
+
+### Formatting plain source headings
+
+Pass `format_source_headings=True` to promote recognized plain section labels
+(such as `ABOUT VINGROUP`) to H2 in place. The same LLM response returns an
+explicit `<SOURCE_HEADING>` action with the exact original label. Validation
+rejects changed wording; reconstruction adds the prefix without duplicating the
+label. Newly generated headings still prepend untouched body blocks. The demo
+enables this option; the API default preserves its existing prompt behavior.

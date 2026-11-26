@@ -1,39 +1,19 @@
-# Task notebooks
+# Notebooks
 
-Run notebooks 01–05 in order, using the project Python kernel. Notebooks 06
-and 07 are independent workflows. Each task
-loads explicit files and never reruns earlier model stages. Defaults use
-`.data/article-en-01.md`; optional exports go under `.data/structured/`.
+Run with the project's Python 3.14 environment.
 
-1. Segmentation: recognize source headings and select boundaries.
-2. Headings: generate and manually review factual headings; export reviewed JSON.
-3. Extraction: extract assertions and inspect audits.
-4. Retrieval: load incoming/reference extraction files and save evidence candidates.
-5. Comparison: judge saved candidate pairs without rebuilding the index.
-6. Benchmark: independently evaluate the synthetic benchmark manifest.
-7. [Claimify](07_claimify.ipynb): extract standalone claim text using Jev decisions
-   and OpenAI generation, with up to 20 concurrent calls. Starts from
-   `.data/segmented/article-en-01.md`; change `input_path` to use another file.
-   Exports optionally to `.data/claimify/claims.json`, a separate Claimify format
-   that cannot be passed directly to notebooks 04–05.
+1. [Segmenter](01_segmenter.ipynb): end-to-end LLM boundaries and headings. Reads
+   `.data/article-en-01.md` (or a tiny example if absent); optional Markdown export
+   goes to `.data/segmented/article-en-01.md`.
+2. [Claimify](02_claimify.ipynb): reads the segmented file, extracts standalone
+   claims, and shows sentence outcomes and stage traces. Optional JSON export goes
+   to `.data/claimify/claims.json`.
 
-Live calls default to enabled. Set `run_live=False` for offline inspection.
-Saving defaults to disabled. After reviewing a result, enable `save_output` and
-rerun the export cell only. Existing outputs require `overwrite=True`.
-The same incoming/reference extraction defaults are a consistency check, not a
-conflict-detection benchmark. Configure distinct versions to test changed facts.
+Review the segmentation output before extraction. Claimify requires one H1 title
+and nonempty H2 sections. Configure input paths, `run_live`, and `save_output` in
+notebook setup. Saving refuses existing files unless `overwrite=True`.
 
-Each live task displays an elapsed-time counter refreshed once per second.
-Structured model stages show active-stage elapsed time, completed stages, and
-locally observed validation retries. The final display records completion, failure,
-or cancellation; the counter does not estimate time remaining or speed up calls.
-Existing structured result `.runs` retain per-stage model latency and provider usage.
-Claimify displays elapsed wall time during execution and per-sentence stage usage
-after completion. Its timer omits structured stage counters because Claimify uses
-a different event format.
+[prototype/](prototype/README.md) contains the same two workflows with all code
+inline and no imports from `src`. Each runs in its own kernel.
 
-## Standalone prototypes
-
-[prototype/](prototype/README.md) contains separate segmenter and Claimify
-notebooks with all implementation code inline and no imports from `src`.
-Both default to offline checks; live inference and file exports are opt-in.
+The shared `utils.py` provides environment setup and an elapsed-time display.

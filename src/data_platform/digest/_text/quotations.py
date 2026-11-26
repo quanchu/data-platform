@@ -5,7 +5,6 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
-
 from .markdown import line_offsets, parse_tokens
 from .sentences import sentence_spans
 

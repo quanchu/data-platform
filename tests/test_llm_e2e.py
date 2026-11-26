@@ -138,3 +138,110 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await generate_block_headings([]), [])
             self.assertEqual(await llm_segment(""), "")
             agent.assert_not_called()
+
+
+class SourceHeadingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_demo_formats_plain_heading_in_one_request(self):
+
+        from pydantic_ai import Agent
+
+        from data_platform.demo.models import RunRequest
+        from data_platform.demo.tasks import Tasks
+        from data_platform.digest.segmenter.llm_e2e import pipeline
+
+        calls = []
+
+        def respond(messages, info):
+            calls.append(messages)
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        info.output_tools[0].name,
+                        {"response": ["", "<SOURCE_HEADING>ABOUT VINGROUP", ""]},
+                    )
+                ]
+            )
+
+        fixture = FunctionModel(respond)
+        with patch.object(
+            pipeline, "Agent", lambda model, **kwargs: Agent(fixture, **kwargs)
+        ):
+            result = await Tasks().segment(
+                RunRequest(
+                    task="segmentation",
+                    method="llm",
+                    source="# Report\n\nABOUT VINGROUP\n\nVingroup builds cars.",
+                )
+            )
+        self.assertEqual(
+            result["markdown"], "# Report\n\n## ABOUT VINGROUP\n\nVingroup builds cars."
+        )
+        self.assertEqual(len(calls), 1)
+        self.assertIn("<SOURCE_HEADING>", str(calls[0]))
+
+    def test_actions_preserve_source_and_do_not_confuse_generated_heading(self):
+        self.assertEqual(
+            reconstruct_document(
+                ["GIỚI THIỆU VINFAST"], ["<SOURCE_HEADING>GIỚI THIỆU VINFAST"]
+            ),
+            "## GIỚI THIỆU VINFAST",
+        )
+        self.assertEqual(
+            reconstruct_document(["Acme builds cars."], ["## Acme builds cars."]),
+            "## Acme builds cars.\n\nAcme builds cars.",
+        )
+        for action in [
+            "<SOURCE_HEADING>Changed",
+            "<SOURCE_HEADING>",
+            "<SOURCE_HEADING>ABOUT\nVINGROUP",
+        ]:
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                reconstruct_document(["ABOUT VINGROUP"], [action])
+
+
+class AdjacentHeadingTests(unittest.TestCase):
+    def test_promoted_label_owns_first_body_across_blank_blocks(self):
+        self.assertEqual(
+            reconstruct_document(
+                [
+                    "ABOUT LEGENDS GLOBAL",
+                    "",
+                    "Legends Global provides services.",
+                    "Later topic.",
+                ],
+                [
+                    "<SOURCE_HEADING>ABOUT LEGENDS GLOBAL",
+                    "",
+                    "## Redundant heading.",
+                    "## A later topic.",
+                ],
+            ),
+            "## ABOUT LEGENDS GLOBAL\n\n\n\nLegends Global provides services.\n\n## A later topic.\n\nLater topic.",
+        )
+
+    def test_existing_heading_is_not_given_another_heading(self):
+        self.assertEqual(
+            reconstruct_document(
+                ["## Existing section", "Body."],
+                ["## Duplicate.", "## Another duplicate."],
+            ),
+            "## Existing section\n\nBody.",
+        )
+
+    def test_document_title_does_not_suppress_first_body_heading(self):
+        self.assertEqual(
+            reconstruct_document(["# Title", "Body."], ["", "## Body heading."]),
+            "# Title\n\n## Body heading.\n\nBody.",
+        )
+
+    def test_heading_and_body_in_same_block_do_not_suppress_next_section(self):
+        self.assertEqual(
+            reconstruct_document(
+                ["## Existing\nBody.", "Next."], ["## Duplicate.", "## Next section."]
+            ),
+            "## Existing\nBody.\n\n## Next section.\n\nNext.",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

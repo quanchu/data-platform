@@ -1,1 +1,1 @@
-"""Tools for ingesting and digesting article data."""
+"""Markdown segmentation and Claimify extraction tools."""

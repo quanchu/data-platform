@@ -14,7 +14,7 @@ class MarkdownBlock:
     kind: str
     start: int
     end: int
-    children: tuple["MarkdownBlock", ...] = ()
+    children: tuple[MarkdownBlock, ...] = ()
 
 
 def parse_tokens(source: str, *, tables: bool = False) -> list[Token]:

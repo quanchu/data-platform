@@ -7,14 +7,14 @@ from collections.abc import Sequence
 from pydantic_ai import Agent, ModelRetry
 from pydantic_ai.models import Model
 
-from .prompts import INSTRUCTIONS as INSTRUCTIONS
-
 from ..._events import emit
+from ..._text.markdown import list_spans, parse_tokens
 from ..._text.quotations import quotation_spans
-from ..._text.markdown import list_spans
+from .prompts import FORMATTED_SOURCE_INSTRUCTIONS, INSTRUCTIONS
 
 DEFAULT_MODEL = "openai:gpt-6-astra"
 RESERVED_MARKER = "<SECTION_BOUNDARY>"
+SOURCE_HEADING_MARKER = "<SOURCE_HEADING>"
 _BLANK_LINE = re.compile(r"\r?\n[^\S\r\n]*\r?\n")
 
 
@@ -73,6 +73,19 @@ def _validate(blocks: Sequence[str], headings: Sequence[str]) -> None:
             raise TypeError(f"Entry {index} must be a string.")
         if not block.strip() and heading != "":
             raise ValueError(f"Entry {index} must be empty because its block is empty.")
+        if heading.startswith(SOURCE_HEADING_MARKER):
+            label = heading[len(SOURCE_HEADING_MARKER) :]
+            if (
+                not label
+                or label != block.strip()
+                or len(label.splitlines()) != 1
+                or label.startswith("#")
+                or RESERVED_MARKER in label
+            ):
+                raise ValueError(
+                    f"Entry {index}: source heading must copy one plain source label exactly."
+                )
+            continue
         if heading and (
             not heading.startswith("## ")
             or not heading[3:].strip()
@@ -92,17 +105,25 @@ async def generate_block_headings(
     *,
     model: str | Model = DEFAULT_MODEL,
     retries: int = 2,
+    format_source_headings: bool = False,
 ) -> list[str]:
-    """Request all headings together; retry format errors through Pydantic AI."""
+    """Request all headings together; optionally format plain source labels in place.
+
+    Formatting uses the same request and exact-label actions; no extra classifier
+    call is made. Format errors trigger bounded Pydantic AI output retries.
+    """
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
         raise ValueError("retries must be a nonnegative integer")
     blocks = tuple(blocks)
     if not any(block.strip() for block in blocks):
         return [""] * len(blocks)
+    instructions = (
+        FORMATTED_SOURCE_INSTRUCTIONS if format_source_headings else INSTRUCTIONS
+    )
     agent = Agent(
         model,
         output_type=list[str],
-        instructions=INSTRUCTIONS,
+        instructions=instructions,
         retries={"output": retries},
     )
 
@@ -116,7 +137,7 @@ async def generate_block_headings(
             raise ModelRetry(str(exc)) from exc
         return headings
 
-    emit("block_headings", status="running", prompt=INSTRUCTIONS, blocks=list(blocks))
+    emit("block_headings", status="running", prompt=instructions, blocks=list(blocks))
     result = await agent.run(
         json.dumps(
             [
@@ -131,12 +152,33 @@ async def generate_block_headings(
 
 
 def reconstruct_document(blocks: Sequence[str], headings: Sequence[str]) -> str:
-    """Validate headings, then prepend them to untouched source blocks."""
+    """Format source headings and suppress redundant generated headings beside them.
+
+    A source heading owns the first following nonblank body block. Model-generated
+    headings cannot be prepended to an existing heading or to that first body.
+    Source text and source headings are preserved, including intentional adjacent
+    headings already present in the input.
+    """
     _validate(blocks, headings)
-    return "\n\n".join(
-        heading + "\n\n" + block if heading else block
-        for block, heading in zip(blocks, headings, strict=True)
-    )
+    rendered = []
+    after_source_heading = False
+    for block, heading in zip(blocks, headings, strict=True):
+        if heading.startswith(SOURCE_HEADING_MARKER):
+            first = len(block) - len(block.lstrip())
+            rendered.append(block[:first] + "## " + block[first:])
+            after_source_heading = True
+            continue
+        tokens = parse_tokens(block)
+        starts_with_heading = bool(tokens and tokens[0].type == "heading_open")
+        ends_with_heading = bool(tokens and tokens[-1].type == "heading_close")
+        # Keep the model output for inspection, but never duplicate source structure.
+        # H1 introduces the document; its first body may still need an H2 section.
+        if starts_with_heading or after_source_heading:
+            heading = ""
+        rendered.append(heading + "\n\n" + block if heading else block)
+        if block.strip():
+            after_source_heading = ends_with_heading and tokens[-1].tag != "h1"
+    return "\n\n".join(rendered)
 
 
 async def llm_segment(
@@ -144,6 +186,7 @@ async def llm_segment(
     *,
     model: str | Model = DEFAULT_MODEL,
     retries: int = 2,
+    format_source_headings: bool = False,
 ) -> str:
     """Return segmented Markdown; credentials and file operations belong to callers."""
     blocks = split_blocks(markdown_doc)
@@ -155,8 +198,22 @@ async def llm_segment(
         spans.append((start, end))
         cursor = end
         emit("input_block", spans=[(start, end)], block_index=index, text=block)
-    headings = await generate_block_headings(blocks, model=model, retries=retries)
+    headings = await generate_block_headings(
+        blocks,
+        model=model,
+        retries=retries,
+        format_source_headings=format_source_headings,
+    )
     for span, heading in zip(spans, headings, strict=True):
         if heading:
-            emit("heading_generation", spans=[span], heading=heading)
+            emit(
+                "heading_generation",
+                spans=[span],
+                heading=(
+                    "## " + heading[len(SOURCE_HEADING_MARKER) :]
+                    if heading.startswith(SOURCE_HEADING_MARKER)
+                    else heading
+                ),
+                source_heading=heading.startswith(SOURCE_HEADING_MARKER),
+            )
     return reconstruct_document(blocks, headings)

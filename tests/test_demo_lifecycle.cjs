@@ -1,40 +1,39 @@
 const fs = require('node:fs');
-const vm = require('node:vm');
 const path = require('node:path');
+const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync(path.join(__dirname, '../src/data_platform/demo/static/app.js'), 'utf8');
-const connections = [], calls = [], controls = {};
-let resolveResult;
-const context = vm.createContext({
-    currentRun: {id:'first',status:'running'}, stream:null, stopping:false, result:null, task:'segmentation',
-    EventSource: class { constructor() { connections.push(this); } close() { this.closed = true; } },
-    $: id => controls[id] ||= {checked:false},
-    api: async path => { calls.push(path); return new Promise(resolve => { resolveResult = resolve; }); },
-    appendEvent: () => { throw Error('render failure'); }, status: () => {}, descriptions:{},
-    setBusy: value => calls.push(['busy', value]), showFinalResult: () => {}, showCards: () => {},
-    summary: () => {}, handoffs: () => {}, refreshClaims: async () => {}
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../src/data_platform/demo/static/presentation.js'), 'utf8') + '\nglobalThis.RunSession = RunSession;', context);
+const streams = [], requests = [], completed = [], errors = [], events = [], intervals = new Set();
+const session = new context.RunSession({
+    fetchRun: id => new Promise((resolve,reject) => requests.push({id,resolve,reject})),
+    openStream: id => {const stream={id,close(){this.closed=true;}};streams.push(stream);return stream;},
+    onEvent: e => events.push(e), onFinish: run => completed.push(run), onError: e => errors.push(e),
+    schedule: fn => {intervals.add(fn);return fn;}, unschedule: fn => intervals.delete(fn)
 });
-vm.runInContext(source.slice(source.indexOf('function followRun()'), source.indexOf('function handoffs()')), context);
+const tick = () => new Promise(resolve=>setImmediate(resolve));
 (async () => {
-    context.followRun();
-    const old = connections[0];
-    context.currentRun = {id:'second',status:'running'};
-    context.followRun();
-    assert.equal(old.closed, true);
-    await old.onmessage({data: JSON.stringify({stage:'run',status:'completed'})});
-    assert.equal(calls.length, 0, 'Old stream must not fetch or update the new run');
-    const finish = connections[1].onmessage({data: JSON.stringify({stage:'run',status:'completed'})});
-    assert.equal(connections[1].closed, true);
-    assert.equal(calls[0], '/api/runs/second', 'Rendering failure must still retrieve terminal result');
-    resolveResult({id:'second',status:'completed',result:{markdown:'# Result'}});
-    await finish;
-    assert.equal(context.result.markdown, '# Result');
-    const pending = context.finish('second');
-    context.currentRun = {id:'third',status:'running'};
-    const priorCalls = calls.length;
-    resolveResult({id:'second',status:'completed',result:{markdown:'stale'}});
-    await pending;
-    assert.equal(context.currentRun.id, 'third');
-    assert.equal(calls.length, priorCalls, 'Old finish must not enable controls for new run');
-    console.log('Repeated-run stream isolation and terminal recovery checks passed.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+    session.watch({id:'old',status:'running'});
+    session.watch({id:'new',status:'running'});
+    assert.equal(streams[0].closed,true);
+    requests[0].resolve({id:'old',status:'completed'}); await tick();
+    assert.equal(completed.length,0,'Stale status cannot complete a newer run');
+    streams[0].onmessage({data:JSON.stringify({sequence:0,stage:'run',status:'completed'})});
+    assert.equal(events.length,0);
+    requests[1].resolve({id:'new',status:'running'}); await tick();
+    const event={sequence:1,stage:'selection',status:'completed'};
+    streams[1].onmessage({data:JSON.stringify(event)});
+    streams[1].onmessage({data:JSON.stringify(event)});
+    assert.equal(events.length,1,'Reconnect events are deduplicated');
+    streams[1].onerror();
+    requests.at(-1).resolve({id:'new',status:'completed',result:{claims:[]}}); await tick();
+    assert.equal(completed.length,1,'Polling recovers a missed terminal event');
+    assert.equal(intervals.size,0); assert.equal(streams[1].closed,true);
+    session.watch({id:'saved',status:'completed',result:{}});
+    assert.equal(completed.at(-1).id,'saved');assert.equal(intervals.size,0);
+    session.watch({id:'cancel',status:'running'});
+    requests.at(-1).resolve({id:'cancel',status:'cancelled'});await tick();
+    assert.equal(completed.at(-1).status,'cancelled'); assert.equal(intervals.size,0);
+    assert.equal(errors.length,0);
+    console.log('Stream isolation, deduplication, polling recovery, saved results and cancellation passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
