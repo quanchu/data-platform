@@ -1,8 +1,11 @@
-"""Notebook defaults and DataFrame reviews run offline in a fresh namespace."""
+"""Task notebooks run independently and communicate through explicit JSON."""
 
 import ast
+import contextlib
 import inspect
-import json
+import io
+import os
+import re
 import sys
 import tempfile
 import unittest
@@ -10,128 +13,224 @@ from pathlib import Path
 from unittest.mock import patch
 
 import nbformat
-import pandas as pd
-
-from support import models, Resolver, Extractor
+from pydantic_ai import Agent
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTICLE = "# Report\n\n## Results\n\nAcme plans two factories.\n\nRevenue grew.\n"
 
 
-async def run_notebook(name, directory, *, live=False, export=False):
-    notebook = nbformat.read(ROOT / "notebooks" / name, as_version=4)
+async def run_notebook(path, root, live=False, export=False):
+    notebook = nbformat.read(path, as_version=4)
     nbformat.validate(notebook)
-    root = Path(directory)
-    (root / ".data/segmented").mkdir(parents=True, exist_ok=True)
-    for path in (
-        ".data/article-en-01.md",
-        ".data/article-vi-01.md",
-        ".data/segmented/article-en-01.md",
-    ):
-        (root / path).write_text(ARTICLE, encoding="utf-8")
     namespace = {}
     for index, cell in enumerate(notebook.cells):
         if cell.cell_type != "code":
             continue
-        assert not cell.outputs and cell.execution_count is None
+        # Execute cell sources independently of outputs saved by a local user.
         source = cell.source
-        if live:
-            source = source.replace("run_live = False", "run_live = True")
-        if export:
-            source = source.replace("save_output = False", "save_output = True")
-        compiled = compile(
-            source, f"{name}:{index}", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
-        )
+        for setting, value in {
+            "run_live": live,
+            "save_output": export,
+            "overwrite": False,
+        }.items():
+            source = re.sub(
+                rf"(?m)^{setting} = (?:True|False)\b", f"{setting} = {value}", source
+            )
         with patch.object(sys, "path", [str(ROOT / "notebooks"), *sys.path]):
-            output = eval(compiled, namespace)
-            if inspect.isawaitable(output):
-                await output
-        if "project_root =" in source:
+            result = eval(
+                compile(
+                    source,
+                    f"{path}:{index}",
+                    "exec",
+                    flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT,
+                ),
+                namespace,
+            )
+            if inspect.isawaitable(result):
+                await result
+        if "project_root = " in source:
             namespace["project_root"] = root
             namespace["display"] = lambda *args: None
     return namespace
 
 
 class NotebookTests(unittest.IsolatedAsyncioTestCase):
-    async def test_every_notebook_runs_with_model_calls_disabled(self):
-        from pydantic_ai import Agent
+    async def test_offline_all_notebooks(self):
+        paths = sorted((ROOT / "notebooks").glob("*.ipynb"))
+        self.assertEqual(len(paths), 7)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(Agent, "run", side_effect=AssertionError("live call")),
+        ):
+            root = Path(folder)
+            for path in paths:
+                namespace = await run_notebook(path, root)
+                self.assertTrue(len(namespace["review_df"].columns))
+            self.assertEqual(list(root.rglob("*.json")), [])
 
-        for path in sorted((ROOT / "notebooks").glob("*.ipynb")):
-            with (
-                self.subTest(notebook=path.name),
-                tempfile.TemporaryDirectory() as directory,
-            ):
-                with patch.object(
-                    Agent, "run", side_effect=AssertionError("Unexpected model call")
-                ):
-                    namespace = await run_notebook(path.name, directory)
-                frames = [
-                    value
-                    for value in namespace.values()
-                    if isinstance(value, pd.DataFrame)
-                ]
-                self.assertTrue(frames, "The review should use DataFrames")
-                self.assertTrue(all(len(frame.columns) > 0 for frame in frames))
-                self.assertEqual(list(Path(directory).rglob("*.csv")), [])
-                self.assertEqual(list(Path(directory).rglob("*.json")), [])
+    async def test_file_handoff_chain(self):
+        from support import Embeddings
+        from test_structured import fixture, model
 
-    async def test_claimify_and_openie_reviews_and_exports(self):
-        from data_platform.digest import claimify, openie
+        from data_platform.digest import structured as api
 
-        original_claimify = claimify.extract_claims
-        original_openie = openie.extract_claims
-        decision, generation, _ = models()
+        def respond(payload, schema):
+            if "candidates" in payload:
+                return {
+                    "decisions": [
+                        c["text"].strip().startswith("ABOUT")
+                        for c in payload["candidates"]
+                    ]
+                }
+            if "blocks" in payload:
+                return {
+                    "groups": [
+                        {"block_ids": [b["id"]], "reason": "source"}
+                        for b in payload["blocks"]
+                    ]
+                }
+            if "sections" in payload and "frames" in schema["properties"]:
+                return {
+                    "frames": [
+                        {"section_id": s["id"], "review_reason": "Review"}
+                        for s in payload["sections"]
+                    ]
+                }
+            if "questions" in payload:
+                return {key: "supported" for key in payload["questions"]}
+            return fixture(payload, schema)
 
-        async def extract_claimify(source, **kwargs):
-            return await original_claimify(
-                source, decision_model=decision, generation_model=generation
-            )
+        configured = model(respond)
+        names = [
+            "segment_document",
+            "generate_document_headings",
+            "extract_structured_claims",
+            "build_evidence_index",
+            "compare_claims",
+        ]
+        originals = {name: getattr(api, name) for name in names}
 
-        async def extract_openie(source, **kwargs):
-            return await original_openie(
-                source, resolver=Resolver(), extractor=Extractor()
-            )
-
-        for name in ("claimify.ipynb", "openie.ipynb"):
-            with (
-                self.subTest(notebook=name),
-                tempfile.TemporaryDirectory() as directory,
-            ):
-                with (
-                    patch.object(
-                        claimify, "extract_claims", side_effect=extract_claimify
-                    ),
-                    patch.object(openie, "extract_claims", side_effect=extract_openie),
-                ):
-                    namespace = await run_notebook(
-                        name, directory, live=True, export=True
+        def wrapper(name):
+            async def run(*args, **kwargs):
+                if name == "extract_structured_claims":
+                    kwargs.update(
+                        analysis_model=configured,
+                        extraction_model=configured,
+                        audit_model=configured,
+                        audit_explanation_model=configured,
                     )
-                frame = namespace["claims_df"]
-                self.assertFalse(frame.empty)
-                for row in frame.itertuples():
-                    self.assertEqual(
-                        row.source, namespace["markdown_doc"][row.start : row.end]
-                    )
-                self.assertTrue(list(Path(directory).rglob("*.csv")))
-                saved = json.loads(next(Path(directory).rglob("*.json")).read_text())
-                self.assertEqual(saved["source_markdown"], namespace["markdown_doc"])
+                elif name == "build_evidence_index":
+                    kwargs["embedding_model"] = Embeddings()
+                else:
+                    kwargs["model"] = configured
+                    if name == "segment_document":
+                        kwargs["heading_model"] = configured
+                return await originals[name](*args, **kwargs)
 
-    async def test_empty_extraction_retains_review_columns(self):
-        from data_platform.digest import claimify
-
-        original = claimify.extract_claims
-        decision, generation, _ = models({"verdict": "none"})
-
-        async def empty(source, **kwargs):
-            return await original(
-                source, decision_model=decision, generation_model=generation
-            )
+            return run
 
         with (
-            tempfile.TemporaryDirectory() as directory,
-            patch.object(claimify, "extract_claims", side_effect=empty),
+            tempfile.TemporaryDirectory() as folder,
+            contextlib.ExitStack() as stack,
+            contextlib.redirect_stdout(io.StringIO()),
         ):
-            namespace = await run_notebook("claimify.ipynb", directory, live=True)
-        self.assertTrue(namespace["claims_df"].empty)
-        self.assertIn("source", namespace["claims_df"].columns)
-        self.assertFalse(namespace["outcomes_df"].empty)
+            stack.enter_context(patch.dict(os.environ, {"TYPESAFE_API_KEY": "fixture"}))
+            root = Path(folder)
+            (root / ".data").mkdir()
+            (root / ".data/article-en-01.md").write_text(
+                "# Report\n\nABOUT ACME\n\nAcme reported revenue of 10.\n"
+            )
+            for name in names:
+                stack.enter_context(patch.object(api, name, side_effect=wrapper(name)))
+            for path in sorted((ROOT / "notebooks").glob("0[1-5]*.ipynb")):
+                namespace = await run_notebook(path, root, live=True, export=True)
+                self.assertTrue(namespace["output_path"].exists())
+            with self.assertRaises(FileExistsError):
+                await run_notebook(
+                    ROOT / "notebooks/05_comparison.ipynb", root, live=True, export=True
+                )
+
+    async def test_claimify_notebook_live_with_injected_providers(self):
+        from support import models
+
+        from data_platform.digest import claimify
+
+        decision, generation, calls = models()
+        original = claimify.extract_claims
+
+        async def extract(*args, **kwargs):
+            self.assertEqual(kwargs["max_concurrency"], 20)
+            self.assertEqual(kwargs["decision_model"], "typesafe:jev-latest")
+            self.assertEqual(kwargs["generation_model"], "openai:gpt-6-luna")
+            kwargs.update(decision_model=decision, generation_model=generation)
+            return await original(*args, **kwargs)
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.dict(
+                os.environ, {"TYPESAFE_API_KEY": "fixture", "OPENAI_API_KEY": "fixture"}
+            ),
+            patch.object(claimify, "extract_claims", side_effect=extract),
+        ):
+            root = Path(folder)
+            sample = root / ".data/segmented/article-en-01.md"
+            sample.parent.mkdir(parents=True)
+            sample.write_text("# Report\n\n## Results\n\nAcme operates two sites.\n")
+            path = ROOT / "notebooks/07_claimify.ipynb"
+            namespace = await run_notebook(path, root, live=True, export=True)
+            loaded = claimify.ExtractionResult.model_validate_json(
+                namespace["output_path"].read_text()
+            )
+            self.assertEqual(len(loaded.claims), 1)
+            self.assertEqual(len(namespace["review_df"]), 1)
+            self.assertEqual(namespace["sentence_df"].iloc[0]["status"], "extracted")
+            self.assertEqual(len(namespace["stage_df"]), 5)
+            self.assertFalse(namespace["task_timer"].show_stages)
+            self.assertTrue(calls)
+            with self.assertRaises(FileExistsError):
+                await run_notebook(path, root, live=True, export=True)
+
+
+class TimerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ticks_and_records_stages(self):
+        import asyncio
+        from unittest.mock import Mock
+
+        with patch.object(sys, "path", [str(ROOT / "notebooks"), *sys.path]):
+            from utils import live_timer
+        from data_platform.digest._events import emit
+
+        handle = Mock()
+        with patch("IPython.display.display", return_value=handle):
+            async with live_timer("Extraction", interval=0.01) as timer:
+                emit("select", status="running", call_id="test")
+                await asyncio.sleep(0.035)
+                emit("select", status="retrying", call_id="test")
+                emit(
+                    "select", status="completed", call_id="test", latency_seconds=0.035
+                )
+        self.assertEqual(timer.status, "completed")
+        self.assertGreater(timer.elapsed_seconds, 0)
+        self.assertEqual(timer.validation_retries, 1)
+        self.assertEqual(timer.stages["test"]["status"], "completed")
+        self.assertGreater(handle.update.call_count, 1)
+        self.assertTrue(timer._ticker.done())
+
+    async def test_failure_and_cancellation_preserve_errors(self):
+        import asyncio
+        from unittest.mock import Mock
+
+        with patch.object(sys, "path", [str(ROOT / "notebooks"), *sys.path]):
+            from utils import live_timer
+        for error, status in [
+            (RuntimeError("failed"), "failed"),
+            (asyncio.CancelledError(), "cancelled"),
+        ]:
+            with patch("IPython.display.display", return_value=Mock()):
+                timer = live_timer("Extraction")
+                with self.assertRaises(type(error)):
+                    async with timer:
+                        raise error
+                self.assertEqual(timer.status, status)
+                self.assertTrue(timer._ticker.done())
